@@ -103,7 +103,7 @@ export default function Home() {
 
   return (
     <div className="pb-32 pt-32 px-2 max-w-2xl mx-auto">
-      <div className="fixed top-10 left-0 right-0 z-50 px-2 py-3">
+      <div className="fixed top-6 left-0 right-0 z-50 px-2 py-2">
         <header className="glass rounded-2xl px-2 py-4 flex items-center justify-between max-w-2xl mx-auto header-green-shadow">
           <div className="flex items-center gap-4">
             <div className="relative w-12 h-12 flex-shrink-0 flex items-center justify-center">

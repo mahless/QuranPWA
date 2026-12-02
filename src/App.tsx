@@ -35,7 +35,6 @@ const PageTransition = ({ children, location }: { children: React.ReactNode; loc
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.15 }}
-        style={{ willChange: 'opacity' }}
       >
         {children}
       </motion.div>
