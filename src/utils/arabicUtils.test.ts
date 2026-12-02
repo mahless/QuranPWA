@@ -10,6 +10,7 @@ import {
   formatQuranText,
   getDailyFeaturedStories,
   getDailyRotatedStaticVerse,
+  isAyahInVerseRanges,
   JUZ_WORDS,
   splitQuranTextByStopMarks
 } from './arabicUtils';
@@ -141,3 +142,28 @@ test('formatJuzLabel formats all 30 Juz names cleanly and handles null safely', 
   assert.equal(formatJuzLabel(null), '');
 });
 
+test('isAyahInVerseRanges handles single verses, ranges, multi-range lists, Arabic commas, and null safely', () => {
+  assert.equal(isAyahInVerseRanges(48, '48'), true);
+  assert.equal(isAyahInVerseRanges(47, '48'), false);
+
+  assert.equal(isAyahInVerseRanges(30, '30-39'), true);
+  assert.equal(isAyahInVerseRanges(39, '30-39'), true);
+  assert.equal(isAyahInVerseRanges(29, '30-39'), false);
+  assert.equal(isAyahInVerseRanges(40, '30-39'), false);
+
+  // Disjoint verses (e.g., Surah Al-Ahzab 21, 40 for prophet Muhammad story)
+  assert.equal(isAyahInVerseRanges(21, '21, 40'), true);
+  assert.equal(isAyahInVerseRanges(40, '21, 40'), true);
+  assert.equal(isAyahInVerseRanges(22, '21, 40'), false);
+
+  // Multi-range (e.g., Surah Taha 25-36, 90-94 for Harun story) and Arabic comma separator
+  assert.equal(isAyahInVerseRanges(25, '25-36, 90-94'), true);
+  assert.equal(isAyahInVerseRanges(36, '25-36, 90-94'), true);
+  assert.equal(isAyahInVerseRanges(50, '25-36, 90-94'), false);
+  assert.equal(isAyahInVerseRanges(90, '25-36، 90-94'), true);
+  assert.equal(isAyahInVerseRanges(94, '25-36، 90-94'), true);
+  assert.equal(isAyahInVerseRanges(95, '25-36، 90-94'), false);
+
+  assert.equal(isAyahInVerseRanges(1, null), true);
+  assert.equal(isAyahInVerseRanges(1, ''), true);
+});

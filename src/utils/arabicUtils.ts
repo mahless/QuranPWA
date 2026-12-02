@@ -327,4 +327,31 @@ export const formatJuzLabel = (juzNumber?: number | null): string => {
   return `الجُزءُ ${JUZ_WORDS[juzNumber] ?? juzNumber}`;
 };
 
+/**
+ * Checks whether an ayah number falls inside a range string such as:
+ * "48", "30-39", "21, 40", or "25-36, 90-94".
+ */
+export const isAyahInVerseRanges = (ayahNumber: number, rangeStr: string | null): boolean => {
+  if (!rangeStr || !rangeStr.trim()) return true;
 
+  const segments = rangeStr
+    .split(/[,،]/)
+    .map((segment) => segment.trim())
+    .filter(Boolean);
+
+  for (const segment of segments) {
+    const parts = segment.split('-').map((p) => p.trim());
+    const start = parseInt(parts[0], 10);
+    if (Number.isNaN(start)) continue;
+    const end = parts.length > 1 ? parseInt(parts[1], 10) : start;
+    if (Number.isNaN(end)) continue;
+
+    const min = Math.min(start, end);
+    const max = Math.max(start, end);
+    if (ayahNumber >= min && ayahNumber <= max) {
+      return true;
+    }
+  }
+
+  return false;
+};

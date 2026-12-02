@@ -21,7 +21,7 @@ import { KaabaIcon, MedinaIcon } from '../assets/SurahIcons';
 import { useWirdStore } from '../store/useWirdStore';
 import { formatPeaceBeUponHim } from '../utils/textFormatters';
 import VerseExplanationModal from '../components/VerseExplanationModal';
-import { resolveVerseSurahName, formatJuzLabel } from '../utils/arabicUtils';
+import { resolveVerseSurahName, formatJuzLabel, isAyahInVerseRanges } from '../utils/arabicUtils';
 
 export default function SurahDetails() {
   const { id } = useParams();
@@ -389,14 +389,6 @@ export default function SurahDetails() {
     }
   }, [loading, verses, targetVerse, hasInitialScrolled, surahMetadata]);
 
-  const isInRange = (num: number, rangeStr: string | null) => {
-    if (!rangeStr) return true;
-    const parts = rangeStr.split('-');
-    const start = parseInt(parts[0]);
-    const end = parts.length > 1 ? parseInt(parts[1]) : start;
-    return num >= start && num <= end;
-  };
-
   const displayedVerses = useMemo(() => {
     let filtered = verses as unknown as VerseWithSurah[];
     
@@ -416,7 +408,7 @@ export default function SurahDetails() {
         return v.surahId > sSurah && v.surahId < eSurah;
       });
     } else if (isFocusMode && verseRange) {
-      filtered = filtered.filter(v => isInRange(v.number, verseRange));
+      filtered = filtered.filter(v => isAyahInVerseRanges(v.number, verseRange));
     }
     
     if (localSearchQuery.length > 1) {

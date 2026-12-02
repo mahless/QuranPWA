@@ -6,7 +6,7 @@ import storiesData from '../data/stories.json';
 import surahsData from '../data/surahs.json';
 import { Story } from '../types/quran';
 import { useStore } from '../store/useStore';
-import { formatPeaceBeUponHim } from '../utils/textFormatters';
+import { formatPeaceBeUponHim, formatStoryContent } from '../utils/textFormatters';
 
 export default function StoryDetails() {
   const { id } = useParams();
@@ -45,14 +45,14 @@ export default function StoryDetails() {
         <h1 className="text-3xl font-black text-black dark:text-slate-100 mb-4">{formatPeaceBeUponHim(story.title)}</h1>
         <div className="glass p-6 rounded-3xl card-shadow bg-amber-50/30 dark:bg-amber-500/5 border-amber-100 dark:border-amber-500/10">
           <div className="mb-2 text-amber-600 dark:text-amber-400 text-xs font-black uppercase tracking-widest opacity-60">نبذة</div>
-          <p className="text-black dark:text-slate-300 leading-normal text-lg mb-4">
-            {formatPeaceBeUponHim(story.summary)}
+          <p className="text-black dark:text-slate-300 leading-relaxed text-lg mb-4">
+            {formatStoryContent(story.summary)}
           </p>
           {story.content && (
             <div className="pt-4 border-t border-amber-200 dark:border-amber-500/20">
               <div className="mb-2 text-amber-600 dark:text-amber-400 text-xs font-black uppercase tracking-widest opacity-60">القصة</div>
-              <p className="text-black/80 dark:text-slate-400 leading-normal text-lg whitespace-pre-wrap">
-                {formatPeaceBeUponHim(story.content)}
+              <p className="text-black/80 dark:text-slate-400 leading-[2.05] text-lg whitespace-pre-wrap">
+                {formatStoryContent(story.content)}
               </p>
             </div>
           )}
