@@ -1,0 +1,102 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import surahsData from '../data/surahs.json';
+import juzMapping from '../data/juz_mapping.json';
+import hizbMapping from '../data/hizb_mapping.json';
+import { getGlobalVerseIndex, getNextWirdRange } from './wirdUtils';
+
+test('juz_mapping and hizb_mapping strictly follow Medina Mushaf boundaries and embedded Rub el Hizb marks', () => {
+  assert.equal(juzMapping.length, 30);
+  assert.equal(hizbMapping.length, 240);
+
+  // Collect all embedded \u06DE (۞) and \u06E9 (۩) marks from the 114 surah files
+  const embeddedRubSet = new Set<string>();
+  const embeddedSajdahSet = new Set<string>();
+
+  for (const meta of surahsData) {
+    const filePath = path.resolve(process.cwd(), 'src/data/quran', `surah_${meta.number}.json`);
+    const surahJson = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    for (let v = 1; v <= meta.versesCount; v++) {
+      const txt: string = surahJson.verse[`verse_${v}`];
+      if (txt.includes('\u06DE')) embeddedRubSet.add(`${meta.number}:${v}`);
+      if (txt.includes('\u06E9')) embeddedSajdahSet.add(`${meta.number}:${v}`);
+    }
+  }
+
+  assert.equal(embeddedSajdahSet.size, 15, 'Expected 15 Sajdah verses in Hafs Medina Mushaf');
+  assert.equal(embeddedRubSet.size, 199, 'Expected 199 mid-surah ۞ marks in Tanzil text');
+
+  let prevGlobal = 0;
+  const hizbCoordSet = new Set<string>();
+
+  for (let i = 0; i < hizbMapping.length; i++) {
+    const entry = hizbMapping[i];
+    const expectedJuz = Math.floor(i / 8) + 1;
+    const expectedHizb = Math.floor(i / 4) + 1;
+    const expectedQuarter = (i % 4) + 1;
+
+    assert.equal(entry.juz, expectedJuz, `Invalid juz at index ${i}`);
+    assert.equal(entry.hizb, expectedHizb, `Invalid hizb at index ${i}`);
+    assert.equal(entry.quarter, expectedQuarter, `Invalid quarter at index ${i}`);
+
+    const surahMeta = surahsData.find((s) => s.number === entry.surah);
+    assert.ok(surahMeta, `Unknown surah ${entry.surah} at index ${i}`);
+    assert.ok(
+      entry.ayah >= 1 && entry.ayah <= surahMeta.versesCount,
+      `Out-of-range ayah ${entry.surah}:${entry.ayah} at index ${i}`
+    );
+
+    const globalIdx = getGlobalVerseIndex(entry.surah, entry.ayah);
+    assert.ok(
+      globalIdx > prevGlobal,
+      `Non-monotonic quarter at index ${i}: ${entry.surah}:${entry.ayah} (${globalIdx} <= ${prevGlobal})`
+    );
+    prevGlobal = globalIdx;
+
+    const key = `${entry.surah}:${entry.ayah}`;
+    hizbCoordSet.add(key);
+
+    // Every quarter not at ayah 1 must carry an embedded ۞ mark in the Quran text
+    if (entry.ayah > 1) {
+      assert.equal(
+        embeddedRubSet.has(key),
+        true,
+        `Quarter ${key} missing embedded ۞ mark in surah data`
+      );
+    }
+  }
+
+  // Every embedded ۞ mark must appear in hizb_mapping.json
+  for (const key of embeddedRubSet) {
+    assert.equal(
+      hizbCoordSet.has(key),
+      true,
+      `Embedded ۞ mark at ${key} missing from hizb_mapping.json`
+    );
+  }
+
+  // Every Juz boundary in juz_mapping.json must match odd hizb quarter 1
+  for (let i = 0; i < juzMapping.length; i++) {
+    const j = juzMapping[i];
+    assert.equal(j.juz, i + 1);
+    const matchingHizb = hizbMapping.find(
+      (h) => h.hizb === i * 2 + 1 && h.quarter === 1
+    );
+    assert.ok(matchingHizb);
+    assert.equal(matchingHizb.surah, j.surah);
+    assert.equal(matchingHizb.ayah, j.ayah);
+    assert.equal(matchingHizb.juz, j.juz);
+  }
+});
+
+test('getNextWirdRange progresses cleanly through fixed Juz and Hizb boundaries', () => {
+  // Quarter before 38:21 (Hizb 46 Q1 ends at 38:20)
+  const range = getNextWirdRange({ surah: 37, ayah: 144 }, { mode: 'juz', value: 1, startDate: '2026-12-01' });
+  assert.deepEqual(range, { startSurah: 37, startAyah: 145, endSurah: 38, endAyah: 20 });
+
+  // Crossing Juz 30 Hizb 60 Q2 -> Q3 (90:1 .. 92:21 -> next starts at 93:1)
+  const rangeAmma = getNextWirdRange({ surah: 89, ayah: 30 }, { mode: 'juz', value: 1, startDate: '2026-12-01' });
+  assert.deepEqual(rangeAmma, { startSurah: 90, startAyah: 1, endSurah: 92, endAyah: 21 });
+});

@@ -1,0 +1,143 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import storiesData from '../data/stories.json';
+import surahsData from '../data/surahs.json';
+import versesSearchData from '../data/verses_search.json';
+import {
+  formatJuzLabel,
+  formatQuranText,
+  getDailyFeaturedStories,
+  getDailyRotatedStaticVerse,
+  JUZ_WORDS,
+  splitQuranTextByStopMarks
+} from './arabicUtils';
+
+test('getDailyFeaturedStories returns 3 unique stories and never repeats on consecutive days', () => {
+  const start = new Date(2026, 11, 1); // Dec 1, 2026
+  let prevIds = new Set<string>();
+  const allSeenIds = new Set<string>();
+
+  for (let offset = 0; offset < 45; offset++) {
+    const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset);
+    const picks = getDailyFeaturedStories(storiesData, day);
+
+    assert.equal(picks.length, 3, `Expected 3 stories on day offset ${offset}`);
+    const ids = new Set(picks.map((s) => s.id));
+    assert.equal(ids.size, 3, `Expected 3 distinct stories on day offset ${offset}`);
+
+    for (const id of ids) {
+      assert.equal(
+        prevIds.has(id),
+        false,
+        `Story "${id}" repeated on consecutive days (${offset - 1} -> ${offset})`
+      );
+      allSeenIds.add(id);
+    }
+
+    prevIds = ids;
+  }
+
+  assert.ok(
+    allSeenIds.size >= 55,
+    `Expected rich variety across 45 days, got only ${allSeenIds.size} unique stories`
+  );
+});
+
+test('getDailyFeaturedStories is deterministic within the same calendar day', () => {
+  const morning = new Date(2026, 11, 1, 6, 0, 0);
+  const night = new Date(2026, 11, 1, 23, 59, 59);
+
+  const a = getDailyFeaturedStories(storiesData, morning).map((s) => s.id);
+  const b = getDailyFeaturedStories(storiesData, night).map((s) => s.id);
+
+  assert.deepEqual(a, b);
+});
+
+test('getDailyFeaturedStories handles small pools safely', () => {
+  assert.deepEqual(getDailyFeaturedStories([]), []);
+  const twoStories = storiesData.slice(0, 2);
+  assert.equal(getDailyFeaturedStories(twoStories).length, 2);
+});
+
+test('getDailyRotatedStaticVerse rotates incrementally across days', () => {
+  const sample = [{ id: 1 }, { id: 2 }, { id: 3 }];
+  const d1 = getDailyRotatedStaticVerse(sample, new Date(2026, 11, 1));
+  const d2 = getDailyRotatedStaticVerse(sample, new Date(2026, 11, 2));
+  const d3 = getDailyRotatedStaticVerse(sample, new Date(2026, 11, 3));
+  const d4 = getDailyRotatedStaticVerse(sample, new Date(2026, 11, 4));
+
+  assert.notEqual(d1.id, d2.id);
+  assert.notEqual(d2.id, d3.id);
+  assert.equal(d1.id, d4.id);
+});
+
+test('formatQuranText preserves true Iqlab before Baa (including Fathatan + silent Alif) and strips BOM / non-Iqlab U+06E2', () => {
+  // Strips BOM
+  assert.equal(formatQuranText('\uFEFFبِسْمِ ٱللَّهِ').includes('\uFEFF'), false);
+
+  // Keeps Iqlab before Baa (same word, cross-word Noon, cross-word Tanween)
+  assert.equal(formatQuranText('أَنۢبِـُٔونِى').includes('\u06E2'), true);
+  assert.equal(formatQuranText('مِنۢ بَعْدِ').includes('\u06E2'), true);
+  assert.equal(formatQuranText('صُمٌّۢ بُكْمٌ').includes('\u06E2'), true);
+
+  // Keeps Iqlab on Fathatan + silent Alif before Baa (e.g. 96:15, 2:95)
+  assert.equal(formatQuranText('لَنَسْفَعًۢا بِٱلنَّاصِيَةِ').includes('\u06E2'), true);
+  assert.equal(formatQuranText('أَبَدًۢا بِمَا').includes('\u06E2'), true);
+
+  // Removes Tanzil sequential-tanween U+06E2 before Meem (Idgham) and other letters
+  assert.equal(formatQuranText('صَيِّبٍۢ مِّنَ').includes('\u06E2'), false);
+  assert.equal(formatQuranText('ظُلُمَٰتٍۢ لَّا').includes('\u06E2'), false);
+  assert.equal(formatQuranText('إِلَىٰ حِينٍۢ').includes('\u06E2'), false);
+});
+
+test('all 114 surahs and 6236 ayahs are intact with no BOM or missing verses', () => {
+  assert.equal(surahsData.length, 114);
+  let totalAyahs = 0;
+
+  for (const meta of surahsData) {
+    const filePath = path.resolve(process.cwd(), 'src/data/quran', `surah_${meta.number}.json`);
+    const surahJson = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    assert.equal(surahJson.count, meta.versesCount);
+
+    for (let i = 1; i <= meta.versesCount; i++) {
+      const text = surahJson.verse[`verse_${i}`];
+      assert.equal(typeof text, 'string');
+      assert.ok(text.trim().length > 0, `Empty verse at ${meta.number}:${i}`);
+      assert.equal(text.includes('\uFEFF'), false, `Unexpected BOM at ${meta.number}:${i}`);
+      totalAyahs++;
+    }
+  }
+
+  assert.equal(totalAyahs, 6236);
+  const numberedSearchVerses = (versesSearchData as any[]).filter((v) => v.v > 0);
+  assert.equal(numberedSearchVerses.length, 6236);
+  assert.equal(
+    (versesSearchData as any[]).some((v) => typeof v.t === 'string' && v.t.includes('\uFEFF')),
+    false
+  );
+});
+
+test('splitQuranTextByStopMarks isolates space-preceded stop marks and keeps word-internal U+06DC intact', () => {
+  const segments = splitQuranTextByStopMarks('لَا رَيْبَ ۛ فِيهِ ۛ هُدًى');
+  assert.deepEqual(segments, [
+    { type: 'text', value: 'لَا رَيْبَ' },
+    { type: 'stop', value: 'ۛ' },
+    { type: 'text', value: ' فِيهِ' },
+    { type: 'stop', value: 'ۛ' },
+    { type: 'text', value: ' هُدًى' }
+  ]);
+
+  // Word-internal \u06DC (وَيَبْصُۜطُ in 2:245) has no preceding space and must NOT be split out
+  const bastah = splitQuranTextByStopMarks('وَيَبْصُۜطُ وَإِلَيْهِ');
+  assert.deepEqual(bastah, [{ type: 'text', value: 'وَيَبْصُۜطُ وَإِلَيْهِ' }]);
+});
+
+test('formatJuzLabel formats all 30 Juz names cleanly and handles null safely', () => {
+  assert.equal(Object.keys(JUZ_WORDS).length, 30);
+  assert.equal(formatJuzLabel(1), 'الجُزءُ الْأَوَّلُ');
+  assert.equal(formatJuzLabel(30), 'الجُزءُ الثَّلَاثُونَ');
+  assert.equal(formatJuzLabel(null), '');
+});
+

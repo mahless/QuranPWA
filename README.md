@@ -1,11 +1,18 @@
-<div align="center">
+# دليل القرآن
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+تطبيق إسلامي تعليمي لفهم القرآن الكريم وقصصه وأحكامه بتصميم عصري.
 
-  <h1>Built with AI Studio</h2>
+## المميزات
+- تصفح السور والآيات
+- قصص القرآن الكريم
+- أحكام التجويد والقرآن
+- بحث متقدم
+- وضع ليلي (Dark Mode)
 
-  <p>The fastest path from prompt to production with Gemini.</p>
-
-  <a href="https://aistudio.google.com/apps">Start building</a>
-
-</div>
+## التقنيات المستخدمة
+- React
+- Vite
+- Tailwind CSS
+- Framer Motion
+- Lucide React
+- React Router

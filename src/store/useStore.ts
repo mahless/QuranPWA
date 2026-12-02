@@ -1,0 +1,116 @@
+import { create } from 'zustand';
+import { persist, createJSONStorage, StateStorage } from 'zustand/middleware';
+import { readWithLegacyMigration } from '../utils/pwaUtils';
+
+// Web storage adapter with seamless migration from legacy Capacitor Preferences key
+const webStorage: StateStorage = {
+  getItem: (name: string): string | null => {
+    if (typeof window === 'undefined') return null;
+    return readWithLegacyMigration(window.localStorage, name);
+  },
+  setItem: (name: string, value: string): void => {
+    try {
+      localStorage.setItem(name, value);
+    } catch (e) {
+      console.error('Failed to save state:', e);
+    }
+  },
+  removeItem: (name: string): void => {
+    try {
+      localStorage.removeItem(name);
+    } catch {}
+  },
+};
+
+export interface Bookmark {
+  id: string;
+  surahId: number;
+  surahName: string;
+  verseNumber?: number;
+  juzNumber?: number;
+  fontSize: number;
+  timestamp: number;
+}
+
+interface AppState {
+  theme: 'light' | 'dark' | 'auto';
+  fontSize: number;
+  uiFontSize: number;
+  lastReadSurah: number | null;
+  bookmarks: Bookmark[];
+  searchQuery: string;
+  notificationsEnabled: boolean;
+  notificationTime: string;
+  setTheme: (theme: 'light' | 'dark' | 'auto') => void;
+  setFontSize: (size: number) => void;
+  setUiFontSize: (size: number) => void;
+  setLastReadSurah: (surahNumber: number) => void;
+  setSearchQuery: (query: string) => void;
+  setNotificationsEnabled: (enabled: boolean) => void;
+  setNotificationTime: (time: string) => void;
+  addBookmark: (bookmark: Omit<Bookmark, 'id' | 'timestamp' | 'fontSize'>) => void;
+  removeBookmark: (id: string) => void;
+  isBookmarked: (surahId: number, verseNumber?: number, juzNumber?: number) => boolean;
+  modalCount: number;
+  incrementModalCount: () => void;
+  decrementModalCount: () => void;
+  resetModalCount: () => void;
+}
+
+export const useStore = create<AppState>()(
+  persist(
+    (set, get) => ({
+      theme: 'auto',
+      fontSize: 16,
+      uiFontSize: 16,
+      lastReadSurah: null,
+      bookmarks: [],
+      searchQuery: '',
+      notificationsEnabled: true,
+      notificationTime: '20:00',
+      setTheme: (theme) => set({ theme }),
+      setFontSize: (size) => set({ fontSize: size }),
+      setUiFontSize: (size) => set({ uiFontSize: size }),
+      setLastReadSurah: (surahNumber) => set({ lastReadSurah: surahNumber }),
+      setSearchQuery: (query) => set({ searchQuery: query }),
+      setNotificationsEnabled: (enabled) => set({ notificationsEnabled: enabled }),
+      setNotificationTime: (time) => set({ notificationTime: time }),
+      addBookmark: (bookmark) => {
+        const exists = get().bookmarks.some(
+          b => b.surahId === bookmark.surahId && b.verseNumber === bookmark.verseNumber && b.juzNumber === bookmark.juzNumber
+        );
+        if (exists) return;
+
+        const newBookmark: Bookmark = {
+          ...bookmark,
+          id: Math.random().toString(36).substring(7),
+          fontSize: get().fontSize,
+          timestamp: Date.now(),
+        };
+        set((state) => ({
+          bookmarks: [newBookmark, ...state.bookmarks],
+        }));
+      },
+      removeBookmark: (id) => set((state) => ({
+        bookmarks: state.bookmarks.filter((b) => b.id !== id),
+      })),
+      isBookmarked: (surahId, verseNumber, juzNumber) => {
+        return get().bookmarks.some(
+          (b) => b.surahId === surahId && b.verseNumber === verseNumber && b.juzNumber === juzNumber
+        );
+      },
+      modalCount: 0,
+      incrementModalCount: () => set((state) => ({ modalCount: state.modalCount + 1 })),
+      decrementModalCount: () => set((state) => ({ modalCount: Math.max(0, state.modalCount - 1) })),
+      resetModalCount: () => set({ modalCount: 0 }),
+    }),
+    {
+      name: 'quran-guide-storage',
+      storage: createJSONStorage(() => webStorage),
+      partialize: (state) => {
+        const { modalCount, incrementModalCount, decrementModalCount, ...persistedState } = state;
+        return persistedState;
+      },
+    }
+  )
+);
