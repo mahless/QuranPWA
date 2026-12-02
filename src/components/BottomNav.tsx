@@ -77,7 +77,7 @@ export default function BottomNav() {
       />
       <div
         className={cn(
-          "fixed bottom-12 left-1/2 -translate-x-1/2 z-50 w-[95%] max-w-md",
+          "fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 w-[95%] max-w-md",
           !isBarShown && "pointer-events-none"
         )}
       >
@@ -87,7 +87,7 @@ export default function BottomNav() {
             animate={
               isBarShown
                 ? { opacity: 1, y: 0, scale: 1 }
-                : { opacity: 0, y: 110, scale: 0.95 }
+                : { opacity: 0, y: 120, scale: 0.95 }
             }
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
             aria-hidden={!isBarShown}

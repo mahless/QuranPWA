@@ -427,7 +427,7 @@ export default function SurahDetails() {
 
 
   return (
-    <div className="pb-20 pt-34 px-2 max-w-2xl mx-auto">
+    <div className={`${isWird ? 'pb-36' : 'pb-20'} pt-34 px-2 max-w-2xl mx-auto`}>
       <AnimatePresence>
         {isHeaderVisible && (
           <motion.div 
@@ -796,63 +796,60 @@ export default function SurahDetails() {
               </button>
             )}
           </motion.div>
+
+          {/* Wird Completion Button - only shown at the end of the Wird page */}
+          {isWird && displayedVerses.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              className="mt-6 mb-2"
+            >
+              <button
+                onClick={() => {
+                  const lastVerse = displayedVerses[displayedVerses.length - 1];
+                  if (lastVerse) {
+                    const duration = 3 * 1000;
+                    const animationEnd = Date.now() + duration;
+                    const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
+
+                    const randomInRange = (min: number, max: number) => Math.random() * (max - min) + min;
+
+                    const interval: any = setInterval(function() {
+                      const timeLeft = animationEnd - Date.now();
+
+                      if (timeLeft <= 0) {
+                        return clearInterval(interval);
+                      }
+
+                      const particleCount = 50 * (timeLeft / duration);
+                      confetti({ ...defaults, particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } });
+                      confetti({ ...defaults, particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } });
+                    }, 250);
+
+                    markAsRead({ surah: lastVerse.surahId, ayah: lastVerse.number });
+
+                    setTimeout(() => {
+                      navigate('/wird');
+                    }, 800);
+                  }
+                }}
+                className="w-full py-4 glass text-primary dark:text-emerald-400 rounded-2xl text-lg font-black flex items-center justify-center gap-2 active:scale-[0.98] transition-all border border-primary/20 dark:border-emerald-500/20 shadow-xl shadow-primary/10 dark:shadow-emerald-500/10"
+              >
+                <CheckCircle2 size={24} />
+                تمت قراءة الورد اليومي
+              </button>
+            </motion.div>
+          )}
         </div>
       )}
       </div>
-
-      {/* Wird Completion Bar */}
-      {isWird && (
-        <div className="fixed bottom-15 left-0 right-0 z-[60] px-4 flex justify-center pointer-events-none">
-          <motion.div
-            initial={{ y: 100, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            className="w-full max-w-2xl pointer-events-auto"
-          >
-            <button
-              onClick={() => {
-                const lastVerse = displayedVerses[displayedVerses.length - 1];
-                if (lastVerse) {
-                  // Celebration animation
-                  const duration = 3 * 1000;
-                  const animationEnd = Date.now() + duration;
-                  const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
-
-                  const randomInRange = (min: number, max: number) => Math.random() * (max - min) + min;
-
-                  const interval: any = setInterval(function() {
-                    const timeLeft = animationEnd - Date.now();
-
-                    if (timeLeft <= 0) {
-                      return clearInterval(interval);
-                    }
-
-                    const particleCount = 50 * (timeLeft / duration);
-                    confetti({ ...defaults, particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } });
-                    confetti({ ...defaults, particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } });
-                  }, 250);
-
-                  markAsRead({ surah: lastVerse.surahId, ayah: lastVerse.number });
-                  
-                  // Small delay to let user see animation start before transition
-                  setTimeout(() => {
-                    navigate('/wird');
-                  }, 800);
-                }
-              }}
-              className="w-full py-4 glass text-primary dark:text-emerald-400 rounded-2xl text-lg font-black flex items-center justify-center gap-2 active:scale-[0.98] transition-all border border-primary/20 dark:border-emerald-500/20 shadow-xl shadow-primary/10 dark:shadow-emerald-500/10"
-            >
-              <CheckCircle2 size={24} />
-              تمت قراءة الورد اليومي
-            </button>
-          </motion.div>
-        </div>
-      )}
 
       {/* Auto Scroll Controls */}
       <AnimatePresence>
         {!isFocusMode && (
           <div 
-            className={`fixed ${isWird ? 'bottom-32' : 'bottom-16'} left-0 right-0 z-[55] px-4 flex justify-center pointer-events-none`}
+            className="fixed bottom-16 left-0 right-0 z-[55] px-4 flex justify-center pointer-events-none"
           >
             <motion.div 
               layout

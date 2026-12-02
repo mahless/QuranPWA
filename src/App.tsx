@@ -152,7 +152,7 @@ function AppContent() {
 
       {/* Bottom safe area background (to ensure area below nav is solid) */}
       <div
-        className="fixed bottom-0 left-0 right-0 h-12 z-[48] pointer-events-none transition-colors duration-500"
+        className="fixed bottom-0 left-0 right-0 h-[calc(1.75rem+env(safe-area-inset-bottom))] z-[48] pointer-events-none transition-colors duration-500"
         style={{ backgroundColor: isDark ? '#0f172a' : '#FDFBF7' }}
       />
     </div>
