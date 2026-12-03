@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage, StateStorage } from 'zustand/middleware';
 import { readWithLegacyMigration } from '../utils/pwaUtils';
+import { removeFavoriteHadithId, toggleFavoriteHadithId } from '../utils/hadithFavorites';
 
 // Web storage adapter with seamless migration from legacy Capacitor Preferences key
 const webStorage: StateStorage = {
@@ -38,6 +39,7 @@ interface AppState {
   uiFontSize: number;
   lastReadSurah: number | null;
   bookmarks: Bookmark[];
+  favoriteHadiths: number[];
   searchQuery: string;
   notificationsEnabled: boolean;
   notificationTime: string;
@@ -51,6 +53,9 @@ interface AppState {
   addBookmark: (bookmark: Omit<Bookmark, 'id' | 'timestamp' | 'fontSize'>) => void;
   removeBookmark: (id: string) => void;
   isBookmarked: (surahId: number, verseNumber?: number, juzNumber?: number) => boolean;
+  toggleFavoriteHadith: (hadithId: number) => void;
+  removeFavoriteHadith: (hadithId: number) => void;
+  isHadithFavorite: (hadithId: number) => boolean;
   modalCount: number;
   incrementModalCount: () => void;
   decrementModalCount: () => void;
@@ -65,6 +70,7 @@ export const useStore = create<AppState>()(
       uiFontSize: 16,
       lastReadSurah: null,
       bookmarks: [],
+      favoriteHadiths: [],
       searchQuery: '',
       notificationsEnabled: true,
       notificationTime: '20:00',
@@ -99,6 +105,13 @@ export const useStore = create<AppState>()(
           (b) => b.surahId === surahId && b.verseNumber === verseNumber && b.juzNumber === juzNumber
         );
       },
+      toggleFavoriteHadith: (hadithId) => set((state) => ({
+        favoriteHadiths: toggleFavoriteHadithId(state.favoriteHadiths, hadithId),
+      })),
+      removeFavoriteHadith: (hadithId) => set((state) => ({
+        favoriteHadiths: removeFavoriteHadithId(state.favoriteHadiths, hadithId),
+      })),
+      isHadithFavorite: (hadithId) => get().favoriteHadiths.includes(hadithId),
       modalCount: 0,
       incrementModalCount: () => set((state) => ({ modalCount: state.modalCount + 1 })),
       decrementModalCount: () => set((state) => ({ modalCount: Math.max(0, state.modalCount - 1) })),

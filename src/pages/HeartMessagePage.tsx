@@ -120,7 +120,7 @@ export default function HeartMessagePage() {
   return (
     <div className="min-h-screen bg-[#FDFBF7] dark:bg-dark-bg transition-colors duration-500 pb-40">
       {/* Header */}
-      <div className="fixed top-12 left-0 right-0 z-40 px-2.5 py-4 bg-[#FDFBF7]/85 dark:bg-dark-bg/85 backdrop-blur-md">
+      <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-40 px-2.5 py-2 bg-[#FDFBF7]/85 dark:bg-dark-bg/85 backdrop-blur-md">
         <div className="max-w-2xl mx-auto flex items-center justify-between">
           <button 
             onClick={() => navigate(-1)}
@@ -133,7 +133,7 @@ export default function HeartMessagePage() {
         </div>
       </div>
 
-      <div className="pt-32 px-2.5 max-w-2xl mx-auto">
+      <div className="pt-24 px-2.5 max-w-2xl mx-auto">
         <AnimatePresence mode="wait">
           {!isOpened && !loading && (
             <motion.div 

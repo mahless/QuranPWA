@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Lightbulb, Quote } from 'lucide-react';
+import { X, Lightbulb } from 'lucide-react';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { useScrollLock } from '../hooks/useScrollLock';
 

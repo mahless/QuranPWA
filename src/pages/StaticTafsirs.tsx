@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, ChevronDown, ChevronUp, BookOpen, Sparkles } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import staticTafsirs from '../data/static_tafsirs.json';
 import QuranVerse from '../components/QuranVerse';
@@ -13,8 +13,8 @@ export default function StaticTafsirs() {
   };
 
   return (
-    <div className="pb-32 pt-34 px-2 max-w-2xl mx-auto min-h-screen">
-      <div className="fixed top-10 left-0 right-0 z-50 px-2 py-3">
+    <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto min-h-screen">
+      <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
         <header className="glass rounded-2xl px-2 py-4 flex items-center gap-4 max-w-2xl mx-auto card-shadow">
           <Link 
             to="/library"
@@ -23,7 +23,7 @@ export default function StaticTafsirs() {
             <ArrowRight size={20} />
           </Link>
           <div>
-            <h1 className="text-lg font-black text-black dark:text-white leading-none">تفاسير بعض الأيات</h1>
+            <h1 className="text-lg font-black text-black dark:text-white leading-none">تفاسير بعض الآيات</h1>
             <p className="text-xs text-black/60 dark:text-slate-400 font-medium mt-1">
               مجموعة مختارة من الآيات وتفاسيرها
             </p>

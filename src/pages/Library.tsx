@@ -1,13 +1,12 @@
 import React from 'react';
-import { ArrowRight, BookOpen, Sparkles, Star, Scale, Book, ShieldCheck } from 'lucide-react';
+import { ArrowRight, BookOpen, Sparkles, Scale, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import azkarData from '../data/azkar.json';
 
 export default function Library() {
   return (
-    <div className="pb-32 pt-34 px-2 max-w-2xl mx-auto min-h-screen">
-      <div className="fixed top-10 left-0 right-0 z-50 px-2 py-3">
+    <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto min-h-screen">
+      <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
         <header className="glass rounded-2xl px-2 py-4 flex items-center gap-4 max-w-2xl mx-auto card-shadow">
           <Link 
             to="/"
@@ -73,7 +72,7 @@ export default function Library() {
                   <img src="/icons/hadith_icon.png" alt="Prophet Muhammad Icon" className="w-8 h-8 object-contain drop-shadow-sm" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-lg font-black text-black dark:text-slate-100 mb-1 active:text-indigo-500 transition-colors truncate">حياه سيدنا محمد ﷺ</h3>
+                  <h3 className="text-lg font-black text-black dark:text-slate-100 mb-1 active:text-indigo-500 transition-colors truncate">حياة سيدنا محمد ﷺ</h3>
                   <p className="text-xs text-black/60 dark:text-slate-400 truncate">
                     سيرة عطرة ومواقف خالدة
                   </p>
@@ -137,7 +136,7 @@ export default function Library() {
                 <div className="min-w-0">
                   <h3 className="text-lg font-black text-black dark:text-slate-100 mb-1 active:text-emerald-500 transition-colors truncate">الرقية الشرعية</h3>
                   <p className="text-xs text-black/60 dark:text-slate-400 truncate">
-                    تحصين من القرآن والسنة المعطرة
+                    تحصين من القرآن والسنة الصحيحة
                   </p>
                 </div>
               </div>
@@ -166,7 +165,7 @@ export default function Library() {
                   <BookOpen size={20} />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-lg font-black text-black dark:text-slate-100 mb-1 active:text-orange-500 transition-colors truncate">تفاسير بعض الأيات</h3>
+                  <h3 className="text-lg font-black text-black dark:text-slate-100 mb-1 active:text-orange-500 transition-colors truncate">تفاسير بعض الآيات</h3>
                   <p className="text-xs text-black/60 dark:text-slate-400 truncate">
                     محتوى "آية اليوم" كامل
                   </p>

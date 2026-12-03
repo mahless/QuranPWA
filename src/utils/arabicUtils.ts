@@ -355,3 +355,16 @@ export const isAyahInVerseRanges = (ayahNumber: number, rangeStr: string | null)
 
   return false;
 };
+
+/**
+ * Returns the action button label for an Azkar counter card:
+ * - "تم القراءة" once targetCount is reached
+ * - "مرة أخرى" when targetCount > 1 and user has already started counting
+ * - "ابدأ العد" initially (or before completion)
+ */
+export const getAzkarButtonLabel = (currentCount: number, targetCount: number): string => {
+  if (currentCount >= targetCount) return 'تم القراءة';
+  if (targetCount > 1 && currentCount > 0) return 'مرة أخرى';
+  return 'ابدأ العد';
+};
+

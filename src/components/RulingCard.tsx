@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Scale, ChevronLeft } from 'lucide-react';
+import { Scale } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Ruling } from '../types/quran';
 import surahsData from '../data/surahs.json';

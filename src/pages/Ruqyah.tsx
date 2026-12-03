@@ -1,10 +1,9 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, ShieldCheck, Heart, Sparkles, BookOpen } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import ruqyahData from '../data/ruqyah.json';
 import QuranVerse from '../components/QuranVerse';
-import { useStore } from '../store/useStore';
 import { formatPeaceBeUponHim } from '../utils/textFormatters';
 
 interface RuqyahItem {
@@ -17,11 +16,10 @@ interface RuqyahItem {
 
 export default function Ruqyah() {
   const navigate = useNavigate();
-  const { theme } = useStore();
 
   return (
-    <div className="pb-32 pt-34 px-4 max-w-2xl mx-auto min-h-screen">
-      <div className="fixed top-10 left-0 right-0 z-50 px-2 py-3">
+    <div className="pb-28 pt-28 px-4 max-w-2xl mx-auto min-h-screen">
+      <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
         <nav className="glass rounded-2xl px-2 py-4 flex items-center justify-between max-w-2xl mx-auto card-shadow">
             <div className="flex items-center gap-0">
               <button

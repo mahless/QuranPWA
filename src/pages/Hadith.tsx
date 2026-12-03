@@ -1,40 +1,50 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { ArrowRight, Search, X, Book, Quote, Info, ChevronDown, Lightbulb, CheckCircle2, Sparkles } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Search, X, Book, Quote, Info, ChevronDown, Lightbulb, CheckCircle2, Heart } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import hadithData from '../data/hadith/hadith01.json';
-import hadithDailyData from '../data/hadith/hadith_daily.json';
-import { normalizeArabic, arabicIncludes, getArabicMatchScore } from '../utils/arabicUtils';
-import HadithExplanationModal from '../components/HadithExplanationModal';
+import { arabicIncludes, getArabicMatchScore } from '../utils/arabicUtils';
+import { filterHadithsByFavorites } from '../utils/hadithFavorites';
+import { useStore } from '../store/useStore';
 
 export default function Hadith() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { favoriteHadiths, toggleFavoriteHadith } = useStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBook, setSelectedBook] = useState<string>('الكل');
+  const [showOnlyFavorites, setShowOnlyFavorites] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [displayLimit, setDisplayLimit] = useState(20);
   const [showInfoModal, setShowInfoModal] = useState(false);
-  const [isExplanationOpen, setIsExplanationOpen] = useState(false);
+
+  const focusedHadithId = useMemo(() => {
+    const rawId = Number(searchParams.get('id'));
+    return Number.isFinite(rawId) && rawId > 0 ? rawId : null;
+  }, [searchParams]);
 
   useEffect(() => {
     setDisplayLimit(20);
-  }, [searchQuery, selectedBook]);
+  }, [searchQuery, selectedBook, showOnlyFavorites]);
 
   const books = useMemo(() => {
     return ['الكل', ...Array.from(new Set(hadithData.map(h => h.book)))];
   }, []);
 
   const filteredHadiths = useMemo(() => {
-    let results = hadithData.filter(h => {
+    const baseList = filterHadithsByFavorites(hadithData, favoriteHadiths, showOnlyFavorites);
+
+    const results = baseList.filter(h => {
       const matchesBook = selectedBook === 'الكل' || h.book === selectedBook;
       
       if (searchQuery.length < 2) return matchesBook;
       
-      const matchesSearch = 
-        arabicIncludes(h.hadith, searchQuery) || 
+      const matchesSearch =
+        arabicIncludes(h.hadith, searchQuery) ||
         arabicIncludes(h.chapter, searchQuery) ||
-        arabicIncludes(h.book, searchQuery);
-        
+        arabicIncludes(h.book, searchQuery) ||
+        arabicIncludes(h.reference, searchQuery);
+
       return matchesBook && matchesSearch;
     });
 
@@ -42,60 +52,64 @@ export default function Hadith() {
       return results.sort((a, b) => {
         const scoreA = Math.max(
           getArabicMatchScore(a.chapter, searchQuery) * 2, // Chapter matches are more important
-          getArabicMatchScore(a.hadith, searchQuery)
+          getArabicMatchScore(a.hadith, searchQuery),
+          getArabicMatchScore(a.reference, searchQuery)
         );
         const scoreB = Math.max(
           getArabicMatchScore(b.chapter, searchQuery) * 2,
-          getArabicMatchScore(b.hadith, searchQuery)
+          getArabicMatchScore(b.hadith, searchQuery),
+          getArabicMatchScore(b.reference, searchQuery)
         );
         return scoreB - scoreA;
       });
     }
 
     return results;
-  }, [searchQuery, selectedBook]);
+  }, [searchQuery, selectedBook, showOnlyFavorites, favoriteHadiths]);
+
+  useEffect(() => {
+    if (!focusedHadithId) return;
+    const idx = filteredHadiths.findIndex((h) => h.id === focusedHadithId);
+    if (idx === -1) return;
+    if (idx >= displayLimit) {
+      setDisplayLimit(idx + 10);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const el = document.getElementById(`hadith-${focusedHadithId}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [focusedHadithId, filteredHadiths, displayLimit]);
 
   const displayedHadiths = useMemo(() => {
     return filteredHadiths.slice(0, displayLimit);
   }, [filteredHadiths, displayLimit]);
 
-  const targetBooks = useMemo(() => [
-    'كتاب الإيمان', 'كتاب الطهارة', 'كتاب الصلاة', 'كتاب الصيام', 
-    'كتاب الآداب', 'كتاب الفضائل', 'كتاب التوبة', 
-    'كتاب الذكر والدعاء والتوبة والاستغفار', 'كتاب الجنة وصفة نعيمها وأهلها'
-  ], []);
-
-  const dailyHadith = useMemo(() => {
-    if (hadithDailyData.length === 0) return null;
-    
-    // Use a stable seed based on the date (Egypt time approach)
-    const dateStr = new Date().toLocaleDateString('en-GB', { timeZone: 'Africa/Cairo' });
-    const [day, month, year] = dateStr.split('/').map(Number);
-    const date = new Date(year, month - 1, day);
-    const daysSinceEpoch = Math.floor(date.getTime() / (1000 * 60 * 60 * 24));
-    
-    const index = daysSinceEpoch % hadithDailyData.length;
-    return hadithDailyData[index];
-  }, []);
-
   return (
-    <div className="pb-32 pt-34 px-2 max-w-2xl mx-auto min-h-screen">
-      <div className="fixed top-10 left-0 right-0 z-50 px-2 py-3">
+    <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto min-h-screen">
+      <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
         <header className="glass rounded-2xl px-2 py-4 flex items-center gap-4 max-w-2xl mx-auto card-shadow">
           <button 
+            type="button"
             onClick={() => navigate(-1)}
+            aria-label="رجوع"
             className="w-12 h-12 rounded-xl bg-emerald-500/10 flex items-center justify-center active:bg-emerald-500/20 transition-all overflow-hidden shrink-0 border border-emerald-500/20"
           >
             <img src="/icons/prophet_mosque_icon.png" alt="Back" className="w-10 h-10 object-contain shadow-sm" />
           </button>
           <div>
-            <h1 className="text-lg font-black text-black dark:text-white">من كتاب اللؤلؤ والمرجان</h1>
+            <h1 className="text-lg font-black text-black dark:text-white">من الصحيحين: البخاري ومسلم</h1>
             <p className="text-xs text-black/60 dark:text-slate-400 font-bold uppercase tracking-widest">
-             فيما اتفق عليه الشيخان "البخاري ومسلم"
+              أصح الأحاديث النبوية المتفق عليها ومفردات الصحيحين
             </p>
           </div>
           <button 
+            type="button"
             onClick={() => setShowInfoModal(true)}
+            aria-label="معلومات عن قسم الأحاديث"
             className="w-10 h-10 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 active:bg-emerald-500/20 transition-colors mr-auto"
           >
             <Lightbulb size={20} />
@@ -104,11 +118,26 @@ export default function Hadith() {
       </div>
 
       {/* Hadith List Header */}
-      <div className="flex items-center justify-between mb-4 mt-2 px-2">
-        <h2 className="text-lg font-black text-black dark:text-white">الأحاديث النبوية</h2>
-        <div className="px-3 py-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-full text-xs font-black uppercase tracking-widest">
-          {filteredHadiths.length} حديث
+      <div className="flex items-center justify-between gap-2 mb-4 mt-2 px-2">
+        <div className="flex items-center gap-2">
+          <h2 className="text-lg font-black text-black dark:text-white">الأحاديث النبوية</h2>
+          <div className="px-2.5 py-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-full text-xs font-black">
+            {filteredHadiths.length} حديث
+          </div>
         </div>
+        <button
+          type="button"
+          onClick={() => setShowOnlyFavorites((prev) => !prev)}
+          aria-pressed={showOnlyFavorites}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-black transition-all border shrink-0 ${
+            showOnlyFavorites
+              ? 'bg-rose-500 text-white border-rose-500 shadow-sm'
+              : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20 active:bg-rose-500/20'
+          }`}
+        >
+          <Heart size={13} className={showOnlyFavorites || favoriteHadiths.length > 0 ? 'fill-current' : ''} />
+          <span>المفضلة ({favoriteHadiths.length})</span>
+        </button>
       </div>
 
       {/* Search and Filters */}
@@ -116,6 +145,7 @@ export default function Hadith() {
         {/* Dropdown Filter (1/3) */}
         <div className="relative flex-1">
           <button
+            type="button"
             onClick={() => setIsDropdownOpen(!isDropdownOpen)}
             className="w-full glass px-4 py-3.5 rounded-2xl card-shadow flex items-center justify-between text-slate-700 dark:text-slate-200 border border-transparent"
           >
@@ -144,6 +174,7 @@ export default function Hadith() {
                 >
                   {books.map((book) => (
                     <button
+                      type="button"
                       key={book}
                       onClick={() => {
                         setSelectedBook(book);
@@ -172,13 +203,16 @@ export default function Hadith() {
           <input
             type="text"
             placeholder="البحث..."
+            aria-label="البحث في الأحاديث"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full glass py-3.5 pr-10 pl-10 rounded-2xl card-shadow focus:outline-none focus:ring-2 focus:ring-emerald-500/20 transition-all text-sm dark:text-slate-100"
           />
           {searchQuery && (
             <button
+              type="button"
               onClick={() => setSearchQuery('')}
+              aria-label="مسح البحث"
               className="absolute inset-y-0 left-3 flex items-center text-slate-400"
             >
               <X size={18} />
@@ -190,52 +224,75 @@ export default function Hadith() {
       <div className="space-y-6">
         {displayedHadiths.length > 0 ? (
           <>
-            {displayedHadiths.map((h, idx) => (
-            <motion.div
-              key={h.id}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: idx * 0.05 }}
-              className="glass p-6 rounded-3xl card-shadow space-y-4 relative overflow-hidden"
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="p-1.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-lg">
-                    <Book size={16} />
+            {displayedHadiths.map((h, idx) => {
+              const isFav = favoriteHadiths.includes(h.id);
+              const isFocused = focusedHadithId === h.id;
+              return (
+                <motion.div
+                  id={`hadith-${h.id}`}
+                  key={h.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: Math.min(idx, 10) * 0.04 }}
+                  className={`glass p-6 rounded-3xl card-shadow space-y-4 relative overflow-hidden transition-all ${
+                    isFocused ? 'ring-2 ring-emerald-500/50 border border-emerald-500/40' : ''
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="p-1.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-lg shrink-0">
+                        <Book size={16} />
+                      </div>
+                      <span className="text-xs font-black text-slate-400 uppercase tracking-widest truncate">{h.book}</span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-xs font-black text-emerald-600/60 dark:text-emerald-400/60">
+                        #{h.id}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => toggleFavoriteHadith(h.id)}
+                        aria-label={isFav ? `إزالة الحديث رقم ${h.id} من المفضلة` : `حفظ الحديث رقم ${h.id} في المفضلة`}
+                        aria-pressed={isFav}
+                        className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
+                          isFav
+                            ? 'bg-rose-500/15 text-rose-500 dark:text-rose-400'
+                            : 'bg-black/5 dark:bg-white/5 text-slate-400 hover:text-rose-500 active:scale-90'
+                        }`}
+                      >
+                        <Heart size={15} className={isFav ? 'fill-current' : ''} />
+                      </button>
+                    </div>
                   </div>
-                  <span className="text-xs font-black text-slate-400 uppercase tracking-widest">{h.book}</span>
-                </div>
-                <div className="text-xs font-black text-emerald-600/60 dark:text-emerald-400/60">
-                  #{h.id}
-                </div>
-              </div>
 
-              <div className="space-y-3">
-                <div className="flex gap-2">
-                  <Quote size={18} className="text-emerald-500 shrink-0 mt-1 opacity-40" />
-                  <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300 leading-normal">
-                    {h.chapter}
-                  </h3>
-                </div>
-                
-                <p className="quran-text !text-2xl !leading-relaxed text-slate-800 dark:text-slate-100 py-2">
-                  {h.hadith}
-                </p>
+                  <div className="space-y-3">
+                    <div className="flex gap-2">
+                      <Quote size={18} className="text-emerald-500 shrink-0 mt-1 opacity-40" />
+                      <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300 leading-normal">
+                        {h.chapter}
+                      </h3>
+                    </div>
+                    
+                    <p className="quran-text !text-2xl !leading-relaxed text-slate-800 dark:text-slate-100 py-2">
+                      {h.hadith}
+                    </p>
 
-                <div className="flex items-center gap-2 pt-4 border-t border-slate-100 dark:border-slate-800">
-                  <Info size={14} className="text-slate-400" />
-                  <span className="text-xs text-slate-400 font-bold">{h.reference}</span>
-                </div>
-              </div>
-              
-              {/* Decoration */}
-              <div className="absolute -bottom-8 -left-8 w-24 h-24 bg-emerald-500/5 rounded-full blur-2xl" />
-            </motion.div>
-          ))}
+                    <div className="flex items-center gap-2 pt-4 border-t border-slate-100 dark:border-slate-800">
+                      <Info size={14} className="text-slate-400" />
+                      <span className="text-xs text-slate-400 font-bold">{h.reference}</span>
+                    </div>
+                  </div>
+                  
+                  {/* Decoration */}
+                  <div className="absolute -bottom-8 -left-8 w-24 h-24 bg-emerald-500/5 rounded-full blur-2xl" />
+                </motion.div>
+              );
+            })}
           
           {displayLimit < filteredHadiths.length && (
             <div className="flex justify-center pt-8">
               <button
+                type="button"
                 onClick={() => setDisplayLimit(prev => prev + 20)}
                 className="px-8 py-3.5 bg-primary/10 dark:bg-emerald-500/10 text-primary dark:text-emerald-400 rounded-full font-black active:scale-[0.95] transition-all flex items-center gap-2 border border-primary/20 dark:border-emerald-500/20 group"
               >
@@ -246,8 +303,23 @@ export default function Hadith() {
           )}
         </>
         ) : (
-          <div className="text-center py-20">
-            <p className="text-slate-400 font-bold">لم يتم العثور على أحاديث تطابق بحثك</p>
+          <div className="text-center py-20 space-y-4">
+            <p className="text-slate-400 font-bold">
+              {showOnlyFavorites && favoriteHadiths.length === 0
+                ? 'لم تحفظ أي حديث في المفضلة بعد'
+                : showOnlyFavorites
+                  ? 'لا توجد أحاديث محفوظة تطابق بحثك'
+                  : 'لم يتم العثور على أحاديث تطابق بحثك'}
+            </p>
+            {showOnlyFavorites && (
+              <button
+                type="button"
+                onClick={() => setShowOnlyFavorites(false)}
+                className="px-5 py-2.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-black border border-emerald-500/20"
+              >
+                عرض جميع الأحاديث
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -280,10 +352,10 @@ export default function Hadith() {
                   <span>توضيح هام</span>
                 </div>
                 <p className="text-slate-700 dark:text-slate-200 leading-normal font-bold text-sm">
-                  هذا القسم يحتوي على قرابة ٥٠٠ حديث من أصح الأحاديث المتفق عليها في البخاري ومسلم، تم التحقق منها قدر المستطاع، ومحتمل اختلافات بسيطة في الألفاظ.
+                  يضم هذا القسم ٤٧٥ حديثاً نبوياً مراجعاً وموثقاً من الصحيحين (صحيح البخاري وصحيح مسلم)؛ ويُذكر «متفق عليه» لما رواه الشيخان، ورقم الحديث في مصدره لما انفرد به أحدهما.
                 </p>
                 <p className="text-slate-500 dark:text-slate-400 font-bold text-xs leading-relaxed">
-                  إذا أردت الحديث كما ورد في المتن، برجاء الرجوع إلى الصحيحين.
+                  للاطلاع على السند الكامل أو مختلف الروايات، يرجى مراجعة صحيح البخاري وصحيح مسلم.
                 </p>
               </div>
 

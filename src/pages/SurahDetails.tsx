@@ -419,7 +419,7 @@ export default function SurahDetails() {
 
 
   return (
-    <div className={`${isWird ? 'pb-36' : 'pb-20'} pt-34 px-2 max-w-2xl mx-auto`}>
+    <div className={`${isWird ? 'pb-32' : 'pb-20'} pt-28 px-2 max-w-2xl mx-auto`}>
       <AnimatePresence>
         {isHeaderVisible && (
           <motion.div 
@@ -427,7 +427,7 @@ export default function SurahDetails() {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: -100, opacity: 0 }}
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-            className="fixed top-10 left-0 right-0 z-50 px-2 py-3"
+            className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5"
           >
             <nav className="glass rounded-2xl px-2 py-3 flex items-center justify-between max-w-2xl mx-auto card-shadow">
               <div className="flex items-center gap-0">

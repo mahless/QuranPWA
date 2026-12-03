@@ -77,7 +77,7 @@ export default function BottomNav() {
       />
       <div
         className={cn(
-          "fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 w-[95%] max-w-md",
+          "fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 w-[95%] max-w-md",
           !isBarShown && "pointer-events-none"
         )}
       >

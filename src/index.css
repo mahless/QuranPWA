@@ -60,6 +60,8 @@
 
 @layer base {
   html {
+    background-color: #FDFBF7;
+    color-scheme: light;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -69,6 +71,11 @@
     /* Ensure default font-size is fixed at 16px if not overwritten by JS */
     font-size: 16px;
     line-height: 1.5;
+  }
+
+  html.dark {
+    background-color: #0f172a;
+    color-scheme: dark;
   }
 
   body {

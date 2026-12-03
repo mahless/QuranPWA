@@ -4,6 +4,7 @@ import { ArrowRight, ChevronDown, ChevronUp, Check, RotateCcw } from 'lucide-rea
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import azkarData from '../data/azkar.json';
 import QuranVerse from '../components/QuranVerse';
+import { getAzkarButtonLabel } from '../utils/arabicUtils';
 
 type AzkarCategory = 'morning_evening' | 'sleep' | 'waking_up' | 'food' | 'home' | 'washroom' | 'clothing' | 'travel' | 'general' | 'quick';
 
@@ -147,8 +148,8 @@ export default function Azkar() {
   };
 
   return (
-    <div className="pb-32 pt-34 px-2 max-w-2xl mx-auto min-h-screen">
-      <div className="fixed top-10 left-0 right-0 z-50 px-2 py-3">
+    <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto min-h-screen">
+      <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
         <header className="glass rounded-2xl px-2 py-3 flex flex-col gap-2 max-w-2xl mx-auto card-shadow">
           <div className="flex items-center gap-4 w-full px-2">
             <button 
@@ -240,7 +241,7 @@ export default function Azkar() {
                       : 'bg-primary/10 dark:bg-emerald-500/10 text-primary dark:text-emerald-400 active:scale-[0.95]'
                   }`}
                 >
-                  {isDone ? 'تم القراءة' : 'ابدأ العد'}
+                  {getAzkarButtonLabel(currentCount, zikr.count)}
                 </button>
                 
                 <div className={`w-12 h-12 rounded-2xl flex items-center justify-center font-black text-lg transition-all flex-shrink-0 ${

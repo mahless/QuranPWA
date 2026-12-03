@@ -8,6 +8,7 @@ import versesSearchData from '../data/verses_search.json';
 import {
   formatJuzLabel,
   formatQuranText,
+  getAzkarButtonLabel,
   getDailyFeaturedStories,
   getDailyRotatedStaticVerse,
   isAyahInVerseRanges,
@@ -166,4 +167,18 @@ test('isAyahInVerseRanges handles single verses, ranges, multi-range lists, Arab
 
   assert.equal(isAyahInVerseRanges(1, null), true);
   assert.equal(isAyahInVerseRanges(1, ''), true);
+});
+
+test('getAzkarButtonLabel switches to مرة أخرى for multi-count azkar in progress and تم القراءة when done', () => {
+  assert.equal(getAzkarButtonLabel(0, 1), 'ابدأ العد');
+  assert.equal(getAzkarButtonLabel(1, 1), 'تم القراءة');
+
+  assert.equal(getAzkarButtonLabel(0, 3), 'ابدأ العد');
+  assert.equal(getAzkarButtonLabel(1, 3), 'مرة أخرى');
+  assert.equal(getAzkarButtonLabel(2, 3), 'مرة أخرى');
+  assert.equal(getAzkarButtonLabel(3, 3), 'تم القراءة');
+
+  assert.equal(getAzkarButtonLabel(0, 100), 'ابدأ العد');
+  assert.equal(getAzkarButtonLabel(99, 100), 'مرة أخرى');
+  assert.equal(getAzkarButtonLabel(100, 100), 'تم القراءة');
 });

@@ -63,14 +63,26 @@ function AppContent() {
       if (isDarkTheme) {
         root.classList.add('dark');
         root.style.colorScheme = 'dark';
+        root.style.backgroundColor = '#0f172a';
       } else {
         root.classList.remove('dark');
         root.style.colorScheme = 'light';
+        root.style.backgroundColor = '#FDFBF7';
+      }
+
+      const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
+      if (colorSchemeMeta) {
+        colorSchemeMeta.setAttribute('content', isDarkTheme ? 'dark' : 'light');
       }
 
       const themeMeta = document.querySelector('meta[name="theme-color"]');
       if (themeMeta) {
         themeMeta.setAttribute('content', isDarkTheme ? '#0f172a' : '#FDFBF7');
+      }
+
+      const appleStatusMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+      if (appleStatusMeta) {
+        appleStatusMeta.setAttribute('content', isDarkTheme ? 'black-translucent' : 'default');
       }
 
       setIsDark(isDarkTheme);
@@ -112,7 +124,7 @@ function AppContent() {
     <div className="min-h-screen bg-[#FDFBF7] dark:bg-dark-bg transition-colors duration-500 relative overflow-hidden">
       {/* Top safe area background (to ensure area above headers is solid) */}
       <div
-        className="fixed top-0 left-0 right-0 h-12 z-[48] pointer-events-none transition-colors duration-500"
+        className="fixed top-0 left-0 right-0 h-[calc(2.25rem+env(safe-area-inset-top))] z-[48] pointer-events-none transition-colors duration-500"
         style={{ backgroundColor: isDark ? '#0f172a' : '#FDFBF7' }}
       />
 
@@ -152,7 +164,7 @@ function AppContent() {
 
       {/* Bottom safe area background (to ensure area below nav is solid) */}
       <div
-        className="fixed bottom-0 left-0 right-0 h-[calc(1.75rem+env(safe-area-inset-bottom))] z-[48] pointer-events-none transition-colors duration-500"
+        className="fixed bottom-0 left-0 right-0 h-[calc(1.25rem+env(safe-area-inset-bottom))] z-[48] pointer-events-none transition-colors duration-500"
         style={{ backgroundColor: isDark ? '#0f172a' : '#FDFBF7' }}
       />
     </div>

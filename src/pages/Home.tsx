@@ -1,13 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { ScrollText, Sparkles, Library, Settings, Heart } from 'lucide-react';
-import { useModalBackHandler } from '../hooks/useModalBackHandler';
+import { ScrollText, Sparkles, Library, Heart, Quote } from 'lucide-react';
 import { useStore } from '../store/useStore';
-import surahsData from '../data/surahs.json';
 import storiesData from '../data/stories.json';
 import VerseExplanationModal from '../components/VerseExplanationModal';
-import SettingsModal from '../components/SettingsModal';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 import QuranVerse from '../components/QuranVerse';
 import { getDailyFeaturedStories, getDailyRotatedStaticVerse } from '../utils/arabicUtils';
@@ -17,7 +14,6 @@ import hadithDailyData from '../data/hadith/hadith_daily.json';
 import QuranWirdCard from '../components/QuranWirdCard';
 import AyahNumber from '../components/AyahNumber';
 import HadithExplanationModal from '../components/HadithExplanationModal';
-import { Quote } from 'lucide-react';
 
 const categories = [
   { id: 'surahs', title: 'القرآن', image: '/images/quran_rehal.png', color: 'bg-emerald-500', darkColor: 'dark:bg-emerald-500/20 dark:text-emerald-400', path: '/surahs' },
@@ -34,6 +30,7 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState<'ayah' | 'hadith'>('ayah');
   const [dailyVerseText, setDailyVerseText] = useState("إِنَّ هَذَا الْقُرْآنَ يَهْدِي لِلَّتِي هِيَ أَقْوَمُ");
   const [dateKey, setDateKey] = useState(() => getLocalDateKey());
+  const { favoriteHadiths, toggleFavoriteHadith } = useStore();
 
   useEffect(() => {
     let timerId: number | undefined;
@@ -102,8 +99,8 @@ export default function Home() {
   }, [dailyVerseData]);
 
   return (
-    <div className="pb-32 pt-32 px-2 max-w-2xl mx-auto">
-      <div className="fixed top-6 left-0 right-0 z-50 px-2 py-2">
+    <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto">
+      <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
         <header className="glass rounded-2xl px-2 py-4 flex items-center justify-between max-w-2xl mx-auto header-green-shadow">
           <div className="flex items-center gap-4">
             <div className="relative w-12 h-12 flex-shrink-0 flex items-center justify-center">
@@ -207,15 +204,31 @@ export default function Home() {
                   <p className="quran-text !text-[22px] !leading-relaxed text-slate-800 dark:text-slate-100 text-center px-2">
                     {dailyHadith.hadith}
                   </p>
-                  <div className="flex items-center justify-between w-full mt-4 px-1">
-                    <p className="text-xs text-black/60 dark:text-slate-400 font-bold">{dailyHadith.chapter}</p>
-                    <button
-                      onClick={() => setIsHadithExplanationOpen(true)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-full text-xs font-black active:bg-emerald-500/20 transition-colors border border-emerald-500/20"
-                    >
-                      <Sparkles size={12} />
-                      <span>شرح الحديث</span>
-                    </button>
+                  <div className="flex items-center justify-between w-full mt-4 px-1 gap-2">
+                    <p className="text-xs text-black/60 dark:text-slate-400 font-bold truncate">{dailyHadith.chapter}</p>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => toggleFavoriteHadith(dailyHadith.id)}
+                        aria-label={favoriteHadiths.includes(dailyHadith.id) ? 'إزالة حديث اليوم من المفضلة' : 'حفظ حديث اليوم في المفضلة'}
+                        aria-pressed={favoriteHadiths.includes(dailyHadith.id)}
+                        className={`w-8 h-8 rounded-full flex items-center justify-center border transition-colors ${
+                          favoriteHadiths.includes(dailyHadith.id)
+                            ? 'bg-rose-500/10 text-rose-500 border-rose-500/30'
+                            : 'bg-black/5 dark:bg-white/5 text-slate-400 border-transparent active:bg-rose-500/10 active:text-rose-500'
+                        }`}
+                      >
+                        <Heart size={14} className={favoriteHadiths.includes(dailyHadith.id) ? 'fill-current' : ''} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsHadithExplanationOpen(true)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-full text-xs font-black active:bg-emerald-500/20 transition-colors border border-emerald-500/20"
+                      >
+                        <Sparkles size={12} />
+                        <span>شرح الحديث</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
