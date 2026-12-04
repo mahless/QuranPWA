@@ -1,91 +1,37 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search as SearchIcon, Book, ScrollText, X, BookOpen, ArrowRight } from 'lucide-react';
+import { Search as SearchIcon, Book, ScrollText, X, BookOpen, ArrowRight, Scale, ShieldCheck, Quote } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import surahsData from '../data/surahs.json';
 import storiesData from '../data/stories.json';
 import rulingsData from '../data/rulings.json';
-import versesData from '../data/verses_search.json';
+import hadithData from '../data/hadith/hadith01.json';
+import ruqyahData from '../data/ruqyah.json';
 import azkarData from '../data/azkar.json';
 import prophetData from '../data/prophet_muhammad.json';
 import staticTafsirsData from '../data/static_tafsirs.json';
 import { useStore } from '../store/useStore';
-import { getArabicMatchScore } from '../utils/arabicUtils';
+import { FormattedQuranText } from '../components/FormattedQuranText';
+import { formatHadithContent, formatPeaceBeUponHim, formatStoryContent } from '../utils/textFormatters';
+import { searchGlobalContent } from '../utils/searchUtils';
 
 export default function Search() {
   const { searchQuery, setSearchQuery } = useStore();
 
-  const results = {
-    surahs: (surahsData as any[])
-      .map(s => ({ ...s, score: getArabicMatchScore(s.name, searchQuery) }))
-      .filter(s => s.score > 0)
-      .sort((a, b) => b.score - a.score),
-      
-    stories: storiesData
-      .map(s => ({ 
-        ...s, 
-        score: Math.max(
-          getArabicMatchScore(s.title, searchQuery) * 2,
-          getArabicMatchScore(s.summary, searchQuery)
-        ) 
-      }))
-      .filter(s => s.score > 0)
-      .sort((a, b) => b.score - a.score),
-      
-    rulings: rulingsData
-      .map(r => ({ 
-        ...r, 
-        score: Math.max(
-          getArabicMatchScore(r.title, searchQuery) * 2,
-          getArabicMatchScore((r as any).summary, searchQuery)
-        ) 
-      }))
-      .filter(r => r.score > 0)
-      .sort((a, b) => b.score - a.score),
-      
-    azkar: Object.entries(azkarData).flatMap(([categoryId, items]) => 
-      items.map((item: any) => ({
-        ...item,
-        categoryId,
-        score: Math.max(
-          getArabicMatchScore(item.title, searchQuery) * 2,
-          getArabicMatchScore(item.text, searchQuery)
-        )
-      }))
-      .filter(item => item.score > 0)
-    ).sort((a, b) => b.score - a.score),
-    
-    prophet: prophetData.sections.flatMap(section => 
-      section.topics.map(topic => ({
-        ...topic,
-        score: Math.max(
-          getArabicMatchScore(topic.title, searchQuery) * 2,
-          getArabicMatchScore(topic.content, searchQuery)
-        )
-      }))
-      .filter(topic => topic.score > 0)
-    ).sort((a, b) => b.score - a.score),
-    
-    tafsirs: staticTafsirsData
-      .map(t => ({
-        ...t,
-        score: Math.max(
-          getArabicMatchScore(t.text, searchQuery) * 2,
-          getArabicMatchScore(t.explanation, searchQuery)
-        )
-      }))
-      .filter(t => t.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 10),
-  };
-
-  const hasResults = searchQuery.length > 1 && (
-    results.surahs.length > 0 || 
-    results.stories.length > 0 || 
-    results.rulings.length > 0 ||
-    results.azkar.length > 0 ||
-    results.prophet.length > 0 ||
-    results.tafsirs.length > 0
+  const results = useMemo(
+    () =>
+      searchGlobalContent({
+        query: searchQuery,
+        surahs: surahsData as any[],
+        stories: storiesData as any[],
+        rulings: rulingsData as any[],
+        hadiths: hadithData as any[],
+        ruqyah: ruqyahData as any[],
+        azkar: azkarData as any,
+        prophetSections: prophetData.sections as any[],
+        tafsirs: staticTafsirsData as any[],
+      }),
+    [searchQuery]
   );
 
   return (
@@ -94,7 +40,7 @@ export default function Search() {
         <header className="glass rounded-2xl px-2 py-4 flex items-center justify-between max-w-2xl mx-auto card-shadow">
           <div>
             <h1 className="text-lg font-black text-black dark:text-slate-100">البحث الشامل</h1>
-            <p className="text-xs text-black/60 dark:text-slate-400 font-medium">ابحث في السور، الآيات، والقصص</p>
+            <p className="text-xs text-black/60 dark:text-slate-400 font-medium">ابحث في السور، الأحاديث، الأحكام، القصص، والأذكار</p>
           </div>
         </header>
       </div>
@@ -106,6 +52,7 @@ export default function Search() {
         <input
           type="text"
           placeholder="اكتب ما تبحث عنه..."
+          aria-label="البحث الشامل في التطبيق"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="w-full glass py-5 pr-12 pl-12 rounded-3xl card-shadow focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all text-lg dark:text-slate-100 dark:focus:bg-slate-800/80"
@@ -113,12 +60,14 @@ export default function Search() {
         <AnimatePresence>
           {searchQuery.length > 0 && (
             <motion.button
+              type="button"
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.8 }}
               onClick={() => setSearchQuery('')}
               className="absolute inset-y-0 left-4 flex items-center text-slate-400 active:text-primary dark:text-slate-500 dark:active:text-emerald-400 transition-colors"
               title="مسح البحث"
+              aria-label="مسح البحث"
             >
               <X size={20} />
             </motion.button>
@@ -148,8 +97,7 @@ export default function Search() {
         </div>
       </Link>
 
-
-      {hasResults ? (
+      {results.hasResults ? (
         <div className="space-y-8">
           {results.surahs.length > 0 && (
             <section>
@@ -157,9 +105,48 @@ export default function Search() {
                 <Book size={16} /> السور
               </h3>
               <div className="grid gap-3">
-                {results.surahs.map(s => (
+                {results.surahs.map((s) => (
                   <Link key={s.number} to={`/surahs/${s.number}`} className="glass p-4 rounded-2xl card-shadow block text-xl quran-name text-black dark:text-slate-200 active:text-primary dark:active:text-emerald-400 transition-colors">
                     سورة {s.name}
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {results.hadiths.length > 0 && (
+            <section>
+              <h3 className="text-lg font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-4 flex items-center gap-2">
+                <Quote size={16} /> الأحاديث النبوية
+              </h3>
+              <div className="grid gap-3">
+                {results.hadiths.map((h) => (
+                  <Link key={`hadith-${h.id}`} to={`/library/hadith?id=${h.id}`} className="glass p-4 rounded-2xl card-shadow block font-bold text-black dark:text-slate-200 active:text-primary dark:active:text-emerald-400 transition-colors">
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className="text-base font-black truncate">{formatHadithContent(h.chapter, { inheritFontSize: false, compact: true })}</span>
+                      <span className="text-[11px] font-black text-emerald-600 dark:text-emerald-400 shrink-0">{h.reference}</span>
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 font-normal line-clamp-2 leading-relaxed">
+                      {formatHadithContent(h.hadith, { inheritFontSize: false, compact: true })}
+                    </p>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {results.rulings.length > 0 && (
+            <section>
+              <h3 className="text-lg font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-4 flex items-center gap-2">
+                <Scale size={16} /> الأحكام القرآنية
+              </h3>
+              <div className="grid gap-3">
+                {results.rulings.map((r) => (
+                  <Link key={`ruling-${r.id}`} to={`/rulings?id=${r.id}`} className="glass p-4 rounded-2xl card-shadow block font-bold text-black dark:text-slate-200 active:text-primary dark:active:text-emerald-400 transition-colors">
+                    <div className="text-lg">{r.title}</div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 font-normal mt-1 line-clamp-2">
+                      {formatStoryContent(r.summary, { compact: true })}
+                    </p>
                   </Link>
                 ))}
               </div>
@@ -172,9 +159,27 @@ export default function Search() {
                 <ScrollText size={16} /> القصص
               </h3>
               <div className="grid gap-3">
-                {results.stories.map(s => (
+                {results.stories.map((s) => (
                   <Link key={s.id} to={`/stories/${s.id}`} className="glass p-4 rounded-2xl card-shadow block font-bold text-black dark:text-slate-200 active:text-primary dark:active:text-emerald-400 transition-colors">
-                    {s.title}
+                    {formatPeaceBeUponHim(s.title)}
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {results.ruqyah.length > 0 && (
+            <section>
+              <h3 className="text-lg font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-4 flex items-center gap-2">
+                <ShieldCheck size={16} /> الرقية الشرعية
+              </h3>
+              <div className="grid gap-3">
+                {results.ruqyah.map((item) => (
+                  <Link key={`ruqyah-${item.id}`} to={`/library/ruqyah?id=${item.id}`} className="glass p-4 rounded-2xl card-shadow block font-bold text-black dark:text-slate-200 active:text-primary dark:active:text-emerald-400 transition-colors">
+                    <div className="text-lg">{formatPeaceBeUponHim(item.title)}</div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 font-normal mt-1 line-clamp-1">
+                      {item.source}
+                    </p>
                   </Link>
                 ))}
               </div>
@@ -187,10 +192,18 @@ export default function Search() {
                 <Book size={16} /> الأذكار
               </h3>
               <div className="grid gap-3">
-                {results.azkar.map((a: any) => (
-                  <Link key={`azkar-${a.categoryId}-${a.id}`} to={`/library/azkar/${a.categoryId}`} className="glass p-4 rounded-2xl card-shadow block font-bold text-black dark:text-slate-200 active:text-primary dark:active:text-emerald-400 transition-colors">
+                {results.azkar.map((a) => (
+                  <Link key={`azkar-${a.categoryId}-${a.id}`} to={`/library/azkar/${a.categoryId}?id=${a.id}`} className="glass p-4 rounded-2xl card-shadow block font-bold text-black dark:text-slate-200 active:text-primary dark:active:text-emerald-400 transition-colors">
                     <div className="text-lg">{a.title}</div>
-                    <p className="text-xs text-slate-500 font-normal mt-1 line-clamp-1">{a.text}</p>
+                    {a.isVerse ? (
+                      <p className="quran-name text-base font-normal text-primary dark:text-emerald-300 mt-1 line-clamp-1">
+                        <FormattedQuranText text={a.text} />
+                      </p>
+                    ) : (
+                      <p className="text-xs text-slate-500 font-normal mt-1 line-clamp-1">
+                        {formatStoryContent(a.text, { compact: true })}
+                      </p>
+                    )}
                   </Link>
                 ))}
               </div>
@@ -203,10 +216,12 @@ export default function Search() {
                 <Book size={16} /> السيرة النبوية
               </h3>
               <div className="grid gap-3">
-                {results.prophet.map((p: any, idx: number) => (
-                  <Link key={`prophet-${idx}`} to={`/library/prophet-muhammad`} className="glass p-4 rounded-2xl card-shadow block font-bold text-black dark:text-slate-200 active:text-primary dark:active:text-emerald-400 transition-colors">
+                {results.prophet.map((p) => (
+                  <Link key={`prophet-${p.globalIndex}`} to={`/library/prophet-muhammad?topic=${p.globalIndex}`} className="glass p-4 rounded-2xl card-shadow block font-bold text-black dark:text-slate-200 active:text-primary dark:active:text-emerald-400 transition-colors">
                     <div className="text-lg">{p.title}</div>
-                    <p className="text-xs text-slate-500 font-normal mt-1 line-clamp-1">{p.content}</p>
+                    <p className="text-xs text-slate-500 font-normal mt-1 line-clamp-1">
+                      {formatStoryContent(p.content, { compact: true })}
+                    </p>
                   </Link>
                 ))}
               </div>
@@ -219,17 +234,19 @@ export default function Search() {
                 <Book size={16} /> التفسير
               </h3>
               <div className="grid gap-3">
-                {results.tafsirs.map((t: any, idx: number) => (
-                  <Link key={`tafsir-${idx}`} to={`/library/static-tafsirs`} className="glass p-4 rounded-2xl card-shadow block font-bold text-black dark:text-slate-200 active:text-primary dark:active:text-emerald-400 transition-colors">
+                {results.tafsirs.map((t) => (
+                  <Link key={`tafsir-${t.originalIndex}`} to={`/library/static-tafsirs?idx=${t.originalIndex}`} className="glass p-4 rounded-2xl card-shadow block font-bold text-black dark:text-slate-200 active:text-primary dark:active:text-emerald-400 transition-colors">
                     <div className="text-xl quran-name">تفسير سورة {t.surah} - آية {t.ayah_number}</div>
-                    <p className="text-xs text-slate-500 font-normal mt-1 line-clamp-1">{t.explanation}</p>
+                    <p className="text-xs text-slate-500 font-normal mt-1 line-clamp-1">
+                      {formatStoryContent(t.explanation, { compact: true })}
+                    </p>
                   </Link>
                 ))}
               </div>
             </section>
           )}
         </div>
-      ) : searchQuery.length > 1 ? (
+      ) : searchQuery.trim().length > 1 ? (
         <div className="text-center py-20">
           <p className="text-slate-400 dark:text-slate-500">لا توجد نتائج مطابقة لبحثك</p>
         </div>

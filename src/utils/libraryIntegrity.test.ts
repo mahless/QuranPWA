@@ -8,6 +8,9 @@ import prophetData from '../data/prophet_muhammad.json';
 import azkarData from '../data/azkar.json';
 import staticTafsirs from '../data/static_tafsirs.json';
 import rulingsData from '../data/rulings.json';
+import dailyData from '../data/daily_data.json';
+import wordMeaningsSeraj from '../data/word_meanings_seraj.json';
+import tafsirMuyassar from '../data/tafsir_muyassar.json';
 import { isAyahInVerseRanges } from './arabicUtils';
 
 const dataDir = path.resolve(process.cwd(), 'src/data');
@@ -103,7 +106,19 @@ test('azkar.json has valid Uthmani verse entries, accurate Muslim 2723/2018 cita
       assert.ok(Number.isInteger(item.count) && item.count > 0, `Invalid count in ${category}:${item.id}`);
       assert.ok(item.text.trim().length > 0, `Empty text in ${category}:${item.id}`);
       assert.ok((item.note ?? '').trim().length > 0, `Missing citation note in ${category}:${item.id}`);
-      assert.equal(item.text.includes('{'), false, `Raw curly brace in ${category}:${item.id}`);
+      if (item.isVerse) {
+        assert.equal(item.text.includes('{'), false, `Raw curly brace in verse ${category}:${item.id}`);
+      } else {
+        const inlineQuotes = [...item.text.matchAll(/\{([^}]+)\}/g)];
+        for (const match of inlineQuotes) {
+          for (const part of match[1].split('*').map((s: string) => s.trim())) {
+            const found = Object.values(quranBySurah).some((verses) =>
+              verses.some((v) => v.includes(part))
+            );
+            assert.ok(found, `Azkar Uthmani quote mismatch (${category}:${item.id}): ${part}`);
+          }
+        }
+      }
 
       if (item.isVerse) {
         assert.equal(item.text.includes('*'), false, `Raw asterisk in Uthmani verse ${category}:${item.id}`);
@@ -194,4 +209,60 @@ test('rulings.json has unique entries, accurate fiqh/Quran references, and valid
   assert.ok(animals);
   assert.equal(animals.references.some((r) => r.surah === 6 && r.verses === '141'), false);
   assert.ok(animals.references.some((r) => r.surah === 6 && r.verses === '38'));
+});
+
+test('daily_data.json, static_tafsirs.json, rulings.json, tafsir_muyassar.json, and word_meanings_seraj.json inline quotes match Rasm Uthmani verbatim', () => {
+  const allSurahJoined = Object.values(quranBySurah).map((v) => v.join('  '));
+
+  const assertBracedUthmani = (label: string, text: string) => {
+    for (const match of text.matchAll(/\{([^}]+)\}/g)) {
+      for (const segment of match[1].split('*').map((s) => s.trim()).filter(Boolean)) {
+        const found = allSurahJoined.some((surahText) => surahText.includes(segment));
+        assert.ok(found, `Inline Uthmani quote not found verbatim in surah_*.json (${label}): ${segment}`);
+      }
+    }
+  };
+
+  for (const day of dailyData.monthly_content) {
+    for (const period of ['morning', 'evening'] as const) {
+      const entry = day[period];
+      const surah = surahByName.get(entry.surah);
+      assert.ok(surah, `Unknown surah "${entry.surah}" in daily_data day ${day.day} ${period}`);
+      for (const segment of entry.verse.split('*').map((s) => s.trim()).filter(Boolean)) {
+        const found = surah.verses.some((v) => v.includes(segment));
+        assert.ok(found, `Daily verse not in Rasm Uthmani for ${entry.surah} (day ${day.day} ${period}): ${segment}`);
+      }
+      for (const dhikr of entry.adhkar) {
+        assertBracedUthmani(`daily_data day ${day.day} ${period} adhkar`, dhikr);
+      }
+    }
+    assertBracedUthmani(`daily_data day ${day.day} motivation`, day.motivation);
+  }
+
+  for (const fv of dailyData.friday_special.verses) {
+    const found = allSurahJoined.some((surahText) => surahText.includes(fv));
+    assert.ok(found, `Friday special verse not in Rasm Uthmani: ${fv}`);
+  }
+
+  for (const entry of staticTafsirs) {
+    assertBracedUthmani(`static_tafsirs ${entry.surah}:${entry.ayah_number}`, entry.explanation);
+  }
+
+  for (const ruling of rulingsData) {
+    assertBracedUthmani(`ruling ${ruling.id}`, ruling.summary);
+  }
+
+  for (const [key, list] of Object.entries(wordMeaningsSeraj as Record<string, Array<{ w: string; m: string }>>)) {
+    for (const item of list) {
+      assertBracedUthmani(`word_meanings_seraj ${key}`, item.m);
+    }
+  }
+
+  for (const [surahNum, arr] of Object.entries(tafsirMuyassar as Record<string, string[]>)) {
+    for (let i = 0; i < arr.length; i++) {
+      if (arr[i].includes('{')) {
+        assertBracedUthmani(`tafsir_muyassar ${surahNum}:${i + 1}`, arr[i]);
+      }
+    }
+  }
 });

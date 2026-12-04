@@ -1,11 +1,25 @@
-import React from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import RulingCard from '../components/RulingCard';
 import rulingsData from '../data/rulings.json';
 import { Ruling } from '../types/quran';
 
 export default function Rulings() {
+  const [searchParams] = useSearchParams();
+  const focusedId = useMemo(() => searchParams.get('id'), [searchParams]);
+
+  useEffect(() => {
+    if (!focusedId) return;
+    const timer = window.setTimeout(() => {
+      const el = document.getElementById(`ruling-${focusedId}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [focusedId]);
+
   return (
     <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto min-h-screen">
       <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
@@ -26,7 +40,13 @@ export default function Rulings() {
 
       <div className="grid grid-cols-1 gap-6 mt-4">
         {(rulingsData as Ruling[]).map((ruling, index) => (
-          <RulingCard key={ruling.id} ruling={ruling as Ruling} index={index} />
+          <div
+            key={ruling.id}
+            id={`ruling-${ruling.id}`}
+            className={focusedId === ruling.id ? 'rounded-3xl ring-2 ring-primary/50 dark:ring-emerald-400/50' : ''}
+          >
+            <RulingCard ruling={ruling as Ruling} index={index} />
+          </div>
         ))}
       </div>
     </div>

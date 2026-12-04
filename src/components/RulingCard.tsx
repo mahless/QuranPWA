@@ -4,6 +4,7 @@ import { Scale } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Ruling } from '../types/quran';
 import surahsData from '../data/surahs.json';
+import { formatStoryContent } from '../utils/textFormatters';
 
 interface RulingCardProps {
   key?: React.Key;
@@ -36,7 +37,7 @@ export default function RulingCard({ ruling, index }: RulingCardProps) {
         
         <div className="mb-2 text-primary/60 dark:text-emerald-500/60 text-xs font-black uppercase tracking-widest opacity-60">نبذة</div>
         <p className="text-black/90 dark:text-slate-400 mb-6 leading-relaxed">
-          {ruling.summary}
+          {formatStoryContent(ruling.summary)}
         </p>
         
         <div className="space-y-3">

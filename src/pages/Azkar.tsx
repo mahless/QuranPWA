@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, ChevronDown, ChevronUp, Check, RotateCcw } from 'lucide-react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import azkarData from '../data/azkar.json';
 import QuranVerse from '../components/QuranVerse';
-import { getAzkarButtonLabel } from '../utils/arabicUtils';
+import { getAzkarButtonLabel, getLocalDateKey } from '../utils/arabicUtils';
+import { formatStoryContent } from '../utils/textFormatters';
 
 type AzkarCategory = 'morning_evening' | 'sleep' | 'waking_up' | 'food' | 'home' | 'washroom' | 'clothing' | 'travel' | 'general' | 'quick';
 
@@ -20,13 +21,21 @@ interface AzkarItem {
 
 export default function Azkar() {
   const { category } = useParams<{ category: string }>();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+
+  const focusedZikrId = useMemo(() => {
+    const raw = searchParams.get('id');
+    if (raw === null) return null;
+    const parsed = Number(raw);
+    return Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
+  }, [searchParams]);
 
   const selectedCategory = (category as AzkarCategory) || 'morning_evening';
   const hours = new Date().getHours();
   const isMorning = hours >= 4 && hours < 16;
   const timeKey = isMorning ? 'morning' : 'evening';
-  const dateKey = new Date().toISOString().split('T')[0];
+  const dateKey = getLocalDateKey();
   const storageKey = `azkar_counts_${selectedCategory}_${timeKey}_${dateKey}`;
 
   const [counts, setCounts] = useState<Record<number, number>>(() => {
@@ -52,6 +61,17 @@ export default function Azkar() {
   useEffect(() => {
     localStorage.setItem(storageKey, JSON.stringify(counts));
   }, [counts, storageKey]);
+
+  useEffect(() => {
+    if (focusedZikrId === null) return;
+    const timer = window.setTimeout(() => {
+      const el = document.getElementById(`zikr-${focusedZikrId}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [focusedZikrId]);
 
   // Dynamic Quick Azkar Logic
   const getQuickData = () => {
@@ -153,6 +173,7 @@ export default function Azkar() {
         <header className="glass rounded-2xl px-2 py-3 flex flex-col gap-2 max-w-2xl mx-auto card-shadow">
           <div className="flex items-center gap-4 w-full px-2">
             <button 
+              type="button"
               onClick={() => {
                 if (selectedCategory === 'quick') {
                   navigate('/library', { replace: true });
@@ -160,6 +181,7 @@ export default function Azkar() {
                   navigate('/library/best-dhikr');
                 }
               }}
+              aria-label="الرجوع"
               className="w-10 h-10 rounded-full bg-black/5 dark:bg-white/5 flex items-center justify-center text-black dark:text-white active:bg-black/10 dark:active:bg-white/10 transition-colors shrink-0"
             >
               <ArrowRight size={20} />
@@ -191,16 +213,20 @@ export default function Azkar() {
         {data.map((zikr) => {
           const currentCount = counts[zikr.id] || 0;
           const isDone = currentCount === zikr.count;
+          const isFocused = focusedZikrId === zikr.id;
 
           return (
             <motion.div
               key={zikr.id}
+              id={`zikr-${zikr.id}`}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               className={`glass rounded-[2rem] card-shadow overflow-hidden border transition-all ${
                 isDone 
                   ? 'border-emerald-500/50 bg-emerald-500/5 dark:bg-emerald-500/10' 
-                  : 'border-transparent active:border-emerald-500/20'
+                  : isFocused
+                    ? 'border-emerald-500/50 ring-2 ring-emerald-500/40'
+                    : 'border-transparent active:border-emerald-500/20'
               }`}
             >
               <div 
@@ -217,7 +243,7 @@ export default function Azkar() {
                   <QuranVerse text={zikr.text} className="!text-2xl !my-0.5" />
                 ) : (
                   <p dir="rtl" className={`text-right text-sm font-bold text-black/80 dark:text-slate-200 leading-relaxed whitespace-pre-wrap ${zikr.reward ? 'pl-8' : ''}`}>
-                    {zikr.text}
+                    {formatStoryContent(zikr.text)}
                   </p>
                 )}
                 
@@ -277,7 +303,7 @@ export default function Azkar() {
                       <div className="bg-emerald-500/5 dark:bg-emerald-500/5 rounded-2xl p-4 border border-emerald-500/10">
                         <p className="text-xs font-bold text-emerald-600/60 dark:text-emerald-400/60 uppercase tracking-widest mb-2">فضل الذكر</p>
                         <p className="text-xs text-emerald-800 dark:text-emerald-300 leading-relaxed font-medium">
-                          {zikr.reward}
+                          {formatStoryContent(zikr.reward)}
                         </p>
                       </div>
                     </div>

@@ -1,4 +1,5 @@
 import { useStore } from '../store/useStore';
+import { getLocalDateKey } from '../utils/arabicUtils';
 
 const LAST_NOTIFIED_DATE_KEY = 'dalel_last_notified_date';
 
@@ -95,7 +96,7 @@ class NotificationService {
 
       const [targetHours, targetMinutes] = (state.notificationTime || notificationTime).split(':').map(Number);
       const now = new Date();
-      const todayKey = now.toISOString().split('T')[0];
+      const todayKey = getLocalDateKey(now);
 
       if (
         now.getHours() === targetHours &&

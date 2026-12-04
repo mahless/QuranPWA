@@ -10,6 +10,7 @@ interface WirdState {
   markAsRead: (lastVerse: WirdVerse) => void;
   resetKhatmah: () => void;
   getEstimatedEndDate: () => string;
+  restoreBackup: (data: { settings: WirdSettings; progress: WirdProgress }) => void;
 }
 
 const DEFAULT_SETTINGS: WirdSettings = {
@@ -156,7 +157,12 @@ export const useWirdStore = create<WirdState>()(
           month: 'long', 
           day: 'numeric' 
         });
-      }
+      },
+
+      restoreBackup: (data) => set({
+        settings: data.settings,
+        progress: data.progress
+      })
     }),
     {
       name: 'quran_wird_progress'

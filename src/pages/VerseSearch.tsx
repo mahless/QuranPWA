@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import versesData from '../data/verses_search.json';
 import surahsData from '../data/surahs.json';
 import { normalizeArabic } from '../utils/arabicUtils';
+import { searchVerses } from '../utils/searchUtils';
 import QuranVerse from '../components/QuranVerse';
 
 // Build a quick lookup for surah Arabic names
@@ -17,89 +18,26 @@ const surahNameMap: Record<number, string> = {};
 const normalizedVerses = (versesData as any[])
   .filter(v => v.v > 0)
   .map(v => ({
-    ...v,
+    s: v.s,
+    v: v.v,
+    t: v.t,
     surahName: surahNameMap[v.s] || `سورة ${v.s}`,
     normalizedText: normalizeArabic(v.t),
   }));
-
-/**
- * Check if a normalized target text contains a query word,
- * trying multiple variants (with/without ال prefix).
- */
-const flexibleIncludes = (normalizedTarget: string, word: string): boolean => {
-  if (normalizedTarget.includes(word)) return true;
-  // Try without "ال" prefix — e.g. user types "الله", text has "لله"
-  if (word.startsWith('ال') && word.length > 2) {
-    const withoutAl = word.slice(2);
-    if (normalizedTarget.includes(withoutAl)) return true;
-  }
-  // Try adding "ال" prefix — e.g. user types "رحمن", text has "الرحمن"
-  if (!word.startsWith('ال')) {
-    if (normalizedTarget.includes('ال' + word)) return true;
-  }
-  return false;
-};
-
-/**
- * Multi-word aware Arabic search scoring.
- * All words in the query must be present in the verse.
- * Score is based on how well each word matches.
- */
-const getMultiWordScore = (normalizedTarget: string, queryWords: string[]): number => {
-  // All words must be found (with flexible matching)
-  for (const word of queryWords) {
-    if (!flexibleIncludes(normalizedTarget, word)) return 0;
-  }
-  
-  let totalScore = 0;
-  const targetWords = normalizedTarget.split(' ');
-  
-  for (const word of queryWords) {
-    // Direct exact word match
-    if (targetWords.includes(word)) { totalScore += 100; continue; }
-    // Word boundary starts with
-    if (targetWords.some(w => w.startsWith(word))) { totalScore += 50; continue; }
-    // Full text starts with
-    if (normalizedTarget.startsWith(word)) { totalScore += 40; continue; }
-    // General contains (direct)
-    if (normalizedTarget.includes(word)) { totalScore += 20; continue; }
-    // Flexible match (ال variant)
-    totalScore += 10;
-  }
-  
-  return totalScore;
-};
 
 export default function VerseSearch() {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
 
-  // Split query into individual normalized words
-  const queryWords = useMemo(() => {
-    const normalized = normalizeArabic(query);
-    return normalized.split(' ').filter(w => w.length >= 2);
-  }, [query]);
+  const { queryWords, matches, totalCount } = useMemo(
+    () => searchVerses(normalizedVerses, query),
+    [query]
+  );
 
-  const results = useMemo(() => {
-    if (queryWords.length === 0) return [];
-    
-    const matched = normalizedVerses
-      .map(v => ({
-        ...v,
-        score: getMultiWordScore(v.normalizedText, queryWords)
-      }))
-      .filter(v => v.score > 0)
-      .sort((a, b) => b.score - a.score);
-
-    return showAll ? matched : matched.slice(0, 30);
-  }, [queryWords, showAll]);
-
-  const totalCount = useMemo(() => {
-    if (queryWords.length === 0) return 0;
-    return normalizedVerses.filter(v => {
-      return queryWords.every(word => v.normalizedText.includes(word));
-    }).length;
-  }, [queryWords]);
+  const results = useMemo(
+    () => (showAll ? matches : matches.slice(0, 30)),
+    [matches, showAll]
+  );
 
   const handleClear = useCallback(() => {
     setQuery('');
@@ -113,6 +51,7 @@ export default function VerseSearch() {
         <header className="glass rounded-2xl px-2 py-4 flex items-center gap-4 max-w-2xl mx-auto card-shadow">
           <Link 
             to="/search"
+            aria-label="الرجوع إلى البحث"
             className="w-10 h-10 rounded-full bg-black/5 dark:bg-white/5 flex items-center justify-center text-black dark:text-white active:bg-black/10 dark:active:bg-white/10 transition-colors"
           >
             <ArrowRight size={20} />
@@ -133,14 +72,16 @@ export default function VerseSearch() {
           <input
             type="text"
             placeholder="اكتب كلمة أو جزء من آية..."
+            aria-label="البحث في آيات القرآن الكريم"
             value={query}
             onChange={e => { setQuery(e.target.value); setShowAll(false); }}
             className="w-full pr-12 pl-12 py-4 rounded-2xl glass card-shadow text-right text-black dark:text-white placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-primary/30 dark:focus:ring-emerald-500/30 text-lg font-medium"
-            autoFocus
           />
           {query && (
             <button
+              type="button"
               onClick={handleClear}
+              aria-label="مسح البحث"
               className="absolute left-4 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-black/10 dark:bg-white/10 flex items-center justify-center"
             >
               <X size={12} className="text-black/60 dark:text-white/60" />

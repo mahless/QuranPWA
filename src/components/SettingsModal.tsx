@@ -1,11 +1,17 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Settings, Sun, Moon, Type, Monitor, Bell, BellOff, Clock, ChevronDown } from 'lucide-react';
+import { X, Settings, Sun, Moon, Type, Monitor, Bell, BellOff, Clock, ChevronDown, Download, Upload, HardDrive, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { useScrollLock } from '../hooks/useScrollLock';
 import { notificationService } from '../services/NotificationService';
 import { PWAInstallButton } from './PWAInstallButton';
+import {
+  BackupMeta,
+  exportBackupToSingleFile,
+  getStoredBackupMeta,
+  importBackupFromFile,
+} from '../utils/backupUtils';
 
 const TimeWheel = <T extends string | number>({ 
   value, 
@@ -101,10 +107,19 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     notificationTime, setNotificationTime
   } = useStore();
 
-  const [isThemeDropdownOpen, setIsThemeDropdownOpen] = React.useState(false);
-  const [isFontDropdownOpen, setIsFontDropdownOpen] = React.useState(false);
   const [isTimePickerVisible, setIsTimePickerVisible] = React.useState(false);
   const [localNotificationTime, setLocalNotificationTime] = React.useState(notificationTime);
+  const [backupMeta, setBackupMeta] = React.useState<BackupMeta | null>(() => getStoredBackupMeta());
+  const [isExporting, setIsExporting] = React.useState(false);
+  const [isImporting, setIsImporting] = React.useState(false);
+  const [backupStatus, setBackupStatus] = React.useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  React.useEffect(() => {
+    if (isOpen) {
+      setBackupMeta(getStoredBackupMeta());
+      setBackupStatus(null);
+    }
+  }, [isOpen]);
 
   // Sync local time whenever picker is opened
   React.useEffect(() => {
@@ -112,6 +127,64 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
       setLocalNotificationTime(notificationTime);
     }
   }, [isTimePickerVisible, notificationTime]);
+
+  const handleExportBackup = async (forcePickNew = false) => {
+    if (isExporting || isImporting) return;
+    setIsExporting(true);
+    setBackupStatus(null);
+    try {
+      const result = await exportBackupToSingleFile({ forcePickNew });
+      setBackupMeta(getStoredBackupMeta());
+      if (result.status === 'overwritten') {
+        setBackupStatus({
+          type: 'success',
+          message: `تم تحديث النسخة الاحتياطية في الملف «${result.fileName}» بنجاح.`,
+        });
+      } else if (result.status === 'created') {
+        setBackupStatus({
+          type: 'success',
+          message: `تم حفظ النسخة الاحتياطية في «${result.fileName}»، وسيتم التحديث فوق نفس الملف في المرات القادمة.`,
+        });
+      } else if (result.status === 'downloaded') {
+        setBackupStatus({
+          type: 'success',
+          message: `تم تصدير النسخة الاحتياطية (${result.fileName}).`,
+        });
+      }
+    } catch (error) {
+      setBackupStatus({
+        type: 'error',
+        message: (error as Error)?.message || 'تعذر تصدير النسخة الاحتياطية.',
+      });
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleImportBackup = async () => {
+    if (isExporting || isImporting) return;
+    setIsImporting(true);
+    setBackupStatus(null);
+    try {
+      const result = await importBackupFromFile();
+      setBackupMeta(getStoredBackupMeta());
+      if (result.status === 'imported') {
+        setBackupStatus({
+          type: 'success',
+          message: result.linkedForOverwrite
+            ? `تم استيراد النسخة من «${result.fileName}» وربطها للتحديث فوق نفس الملف مستقبلاً.`
+            : 'تم استيراد النسخة الاحتياطية واستعادة تقدم الورد والمفضلة والإعدادات بنجاح.',
+        });
+      }
+    } catch (error) {
+      setBackupStatus({
+        type: 'error',
+        message: (error as Error)?.message || 'تعذر استيراد ملف النسخة الاحتياطية.',
+      });
+    } finally {
+      setIsImporting(false);
+    }
+  };
 
   useModalBackHandler(isOpen, onClose, 'settings');
   useScrollLock(isOpen);
@@ -322,6 +395,9 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                             )}
                           </AnimatePresence>
                         </div>
+                        <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1.5 px-1 text-right leading-relaxed">
+                          * تذكير الويب يعمل أثناء فتح التطبيق أو بقائه نشطاً في المتصفح.
+                        </p>
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -401,6 +477,93 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
               <p className="text-xs text-center text-slate-400 dark:text-slate-500 py-2">
                 * ملاحظة: تغيير حجم الخط لا يؤثر على الآيات القرآنية
               </p>
+
+              <hr className="border-slate-100 dark:border-emerald-500/10 my-1" />
+
+              {/* Local Single-File Backup & Restore */}
+              <div className="space-y-3 pt-1">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300 font-bold">
+                    <HardDrive size={18} />
+                    <h3 className="text-sm whitespace-nowrap">النسخة الاحتياطية المحلية</h3>
+                  </div>
+                  {backupMeta?.hasLinkedHandle && (
+                    <button
+                      type="button"
+                      onClick={() => void handleExportBackup(true)}
+                      disabled={isExporting || isImporting}
+                      className="text-[11px] font-bold text-primary dark:text-emerald-400 active:opacity-70 transition-opacity disabled:opacity-40"
+                    >
+                      تغيير الملف
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleExportBackup(false)}
+                    disabled={isExporting || isImporting}
+                    className="flex items-center justify-center gap-2 py-3 px-3 rounded-2xl bg-primary/10 dark:bg-emerald-500/15 text-primary dark:text-emerald-400 border border-primary/20 dark:border-emerald-500/25 font-black text-xs active:scale-95 transition-all disabled:opacity-50"
+                  >
+                    <Download size={16} />
+                    <span>
+                      {isExporting
+                        ? 'جاري الحفظ...'
+                        : backupMeta?.hasLinkedHandle
+                          ? 'تحديث النسخة'
+                          : 'تصدير نسخة'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleImportBackup()}
+                    disabled={isExporting || isImporting}
+                    className="flex items-center justify-center gap-2 py-3 px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-700 font-black text-xs active:scale-95 transition-all disabled:opacity-50"
+                  >
+                    <Upload size={16} />
+                    <span>{isImporting ? 'جاري الاستيراد...' : 'استيراد نسخة'}</span>
+                  </button>
+                </div>
+
+                <p className="text-[11px] text-center text-slate-400 dark:text-slate-500 leading-relaxed">
+                  * يتم تحديث نفس الملف تلقائياً على المتصفحات الداعمة لذلك، وإلا يُحفظ كملف تنزيل.
+                </p>
+
+                {backupMeta && (
+                  <p className="text-[11px] text-center text-slate-400 dark:text-slate-500 font-medium leading-relaxed">
+                    {backupMeta.hasLinkedHandle ? 'الملف المرتبط: ' : 'آخر ملف: '}
+                    <span className="font-bold text-slate-600 dark:text-slate-300" dir="ltr">
+                      {backupMeta.fileName}
+                    </span>
+                    {' • '}
+                    {new Date(backupMeta.lastBackupAt).toLocaleDateString('ar-EG', {
+                      year: 'numeric',
+                      month: 'short',
+                      day: 'numeric',
+                    })}
+                  </p>
+                )}
+
+                {backupStatus && (
+                  <div
+                    role="status"
+                    className={`flex items-start gap-2 p-3 rounded-2xl text-xs font-bold leading-relaxed border ${
+                      backupStatus.type === 'success'
+                        ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                        : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25'
+                    }`}
+                  >
+                    {backupStatus.type === 'success' ? (
+                      <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertCircle size={16} className="shrink-0 mt-0.5" />
+                    )}
+                    <span>{backupStatus.message}</span>
+                  </div>
+                )}
+              </div>
             </div>
           </motion.div>
         </>

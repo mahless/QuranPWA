@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import BottomNav from './components/BottomNav';
 import ScrollToTop from './components/ScrollToTop';
@@ -156,6 +156,7 @@ function AppContent() {
             <Route path="/verse-search" element={<VerseSearch />} />
             <Route path="/library/hadith" element={<Hadith />} />
             <Route path="/heart-message" element={<HeartMessagePage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </PageTransition>
       </Suspense>

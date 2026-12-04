@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { ScrollText, ArrowLeft } from 'lucide-react';
 import { Story } from '../types/quran';
-import { formatPeaceBeUponHim } from '../utils/textFormatters';
+import { formatPeaceBeUponHim, formatStoryContent } from '../utils/textFormatters';
 
 interface StoryCardProps {
   key?: React.Key;
@@ -39,7 +39,7 @@ export default function StoryCard({ story, index }: StoryCardProps) {
           
           <div className="mb-1 text-primary/60 dark:text-emerald-500/60 text-xs font-black uppercase tracking-widest opacity-60">نبذة</div>
           <p className="text-black/90 dark:text-slate-400 text-lg line-clamp-2 mb-4 leading-relaxed">
-            {formatPeaceBeUponHim(story.summary)}
+            {formatStoryContent(story.summary, { compact: true })}
           </p>
           
           <div className="flex items-center justify-between">

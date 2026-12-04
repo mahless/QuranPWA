@@ -208,7 +208,7 @@ export default function QuranWird() {
             </p>
             <div className="bg-emerald-500/10 p-6 rounded-3xl mb-8 border border-emerald-500/20 max-w-md mx-auto relative overflow-hidden">
               <div className="text-xs font-black text-emerald-600 dark:text-emerald-400 mb-3 bg-emerald-500/20 inline-block px-3 py-1 rounded-full">دعاء ختم القرآن</div>
-              <p className="text-base sm:text-lg text-emerald-800 dark:text-emerald-300 leading-loose font-bold text-center" style={{ fontFamily: 'var(--font-quran)' }}>
+              <p className="text-base sm:text-lg quran-name text-emerald-800 dark:text-emerald-300 leading-loose text-center">
                 "اللَّهُمَّ ارْحَمْنِي بالقُرْءَانِ وَاجْعَلْهُ لِي إِمَاماً وَنُوراً وَهُدًى وَرَحْمَةً، اللَّهُمَّ ذَكِّرْنِي مِنْهُ مَا نَسِيتُ وَعَلِّمْنِي مِنْهُ مَا جَهِلْتُ وَارْزُقْنِي تِلاَوَتَهُ آنَاءَ اللَّيْلِ وَأَطْرَافَ النَّهَارِ وَاجْعَلْهُ لِي حُجَّةً يَا رَبَّ العَالَمِينَ"
               </p>
             </div>

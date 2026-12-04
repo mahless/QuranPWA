@@ -89,3 +89,33 @@ test('hadith_daily.json is 100% synced with hadith01.json and has non-empty expl
     assert.equal(/اليتم|للينا|جاملاً|لو كان بعده نبي|سيّدا شباب أهل الجنة|ينصر هذه الأمة بضعفائها|تملآن/.test(d.explanation), false, `Outdated explanation content on #${d.id}`);
   }
 });
+
+test('all embedded ﴿...﴾ Quranic citations in hadith01.json match Rasm Uthmani verbatim', () => {
+  const surahs: Array<{ number: number; versesCount: number }> = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), 'src/data/surahs.json'), 'utf8')
+  );
+  const allSurahJoined = surahs.map((s) => {
+    const raw = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), `src/data/quran/surah_${s.number}.json`), 'utf8')
+    );
+    const verses: string[] = [];
+    for (let i = 1; i <= s.versesCount; i++) {
+      verses.push(raw.verse[`verse_${i}`]);
+    }
+    return verses.join('  ');
+  });
+
+  let quoteCount = 0;
+  for (const h of hadiths) {
+    for (const field of [h.hadith, h.chapter]) {
+      for (const match of field.matchAll(/﴿([^﴾]+)﴾/g)) {
+        for (const ayah of match[1].split('*').map((s) => s.trim()).filter(Boolean)) {
+          quoteCount++;
+          const found = allSurahJoined.some((surahText) => surahText.includes(ayah));
+          assert.ok(found, `Hadith #${h.id} embedded Quran quote not verbatim Uthmani: ${ayah}`);
+        }
+      }
+    }
+  }
+  assert.ok(quoteCount >= 27, `Expected >= 27 embedded Quran ayah segments across Sahihayn hadiths/chapters, found ${quoteCount}`);
+});

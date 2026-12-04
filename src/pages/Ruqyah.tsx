@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, ShieldCheck, Heart, Sparkles, BookOpen } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import ruqyahData from '../data/ruqyah.json';
 import QuranVerse from '../components/QuranVerse';
 import { formatPeaceBeUponHim } from '../utils/textFormatters';
@@ -16,6 +16,19 @@ interface RuqyahItem {
 
 export default function Ruqyah() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const focusedId = useMemo(() => searchParams.get('id'), [searchParams]);
+
+  useEffect(() => {
+    if (!focusedId) return;
+    const timer = window.setTimeout(() => {
+      const el = document.getElementById(`ruqyah-${focusedId}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [focusedId]);
 
   return (
     <div className="pb-28 pt-28 px-4 max-w-2xl mx-auto min-h-screen">
@@ -26,6 +39,7 @@ export default function Ruqyah() {
                 onClick={() => navigate(-1)}
                 className="w-10 h-10 flex items-center justify-center text-slate-600 dark:text-slate-300 active:scale-90 transition-all shrink-0"
                 title="الرجوع"
+                aria-label="الرجوع"
               >
                 <ArrowRight size={20} />
               </button>
@@ -44,10 +58,15 @@ export default function Ruqyah() {
         {ruqyahData.map((item: RuqyahItem, index: number) => (
           <motion.div
             key={item.id}
+            id={`ruqyah-${item.id}`}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.05 }}
-            className="glass rounded-3xl card-shadow overflow-hidden border border-transparent hover:border-emerald-500/20 dark:hover:border-emerald-500/20 transition-all group"
+            className={`glass rounded-3xl card-shadow overflow-hidden border transition-all group ${
+              focusedId === item.id
+                ? 'border-emerald-500/50 ring-2 ring-emerald-500/40'
+                : 'border-transparent hover:border-emerald-500/20 dark:hover:border-emerald-500/20'
+            }`}
           >
             <div className="p-6">
               <div className="flex items-center justify-between mb-4">

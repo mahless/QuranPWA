@@ -1,10 +1,13 @@
 import React from 'react';
 import { FormattedQuranText } from '../components/FormattedQuranText';
 
-export type StoryTextSegment =
+export type HadithTextSegment =
   | { type: 'text'; value: string }
-  | { type: 'pbuh' }
   | { type: 'quran'; ayahs: string[] };
+
+export type StoryTextSegment =
+  | HadithTextSegment
+  | { type: 'pbuh' };
 
 /**
  * Splits story text into plain prose, "(عليه السلام)" markers, and braced
@@ -58,7 +61,12 @@ export const formatPeaceBeUponHim = (text: string | undefined): React.ReactNode 
   });
 };
 
-const AyahSeparator: React.FC = () => (
+export interface QuranFormatOptions {
+  compact?: boolean;
+  inheritFontSize?: boolean;
+}
+
+export const AyahSeparator: React.FC = () => (
   <span
     className="inline-flex items-center justify-center align-middle mx-1.5 text-amber-700/80 dark:text-amber-400/85 select-none"
     aria-hidden="true"
@@ -78,11 +86,77 @@ const AyahSeparator: React.FC = () => (
 );
 
 /**
- * Formats full story text: renders Quranic quotes `{...}` in the offline
- * KFGQPC UthmanTaha Mushaf font inside ornate `﴿ ... ﴾` brackets with proper
- * Wide Kaf, Iqlab, and stop-mark spacing, while keeping "(عليه السلام)" styling.
+ * Splits text containing ornate `﴿ayah1 * ayah2﴾` Quran quotes (such as Sahihayn hadiths)
+ * into plain text segments and Quranic ayah arrays without mutating surrounding prose.
  */
-export const formatStoryContent = (text: string | undefined): React.ReactNode => {
+export const parseHadithSegments = (text: string | undefined): HadithTextSegment[] => {
+  if (!text) return [];
+
+  const parts = text.split(/(﴿[^﴾]+﴾)/g);
+  const segments: HadithTextSegment[] = [];
+
+  for (const part of parts) {
+    if (!part) continue;
+    if (part.startsWith('﴿') && part.endsWith('﴾')) {
+      const inner = part.slice(1, -1).trim();
+      const ayahs = inner
+        .split('*')
+        .map((ayah) => ayah.trim())
+        .filter(Boolean);
+      if (ayahs.length > 0) {
+        segments.push({ type: 'quran', ayahs });
+      }
+    } else {
+      segments.push({ type: 'text', value: part });
+    }
+  }
+
+  return segments;
+};
+
+const renderQuranQuoteSpan = (
+  ayahs: string[],
+  key: React.Key,
+  options?: QuranFormatOptions
+) => {
+  const sizeClass = options?.inheritFontSize
+    ? '!text-[1em]'
+    : options?.compact
+      ? 'text-[1.12em]'
+      : 'text-[1.24em]';
+
+  return (
+    <span
+      key={key}
+      data-quran-quote="true"
+      className={`quran-name ${sizeClass} text-primary dark:text-emerald-300 font-normal inline`}
+      dir="rtl"
+    >
+      <span className="text-amber-700/80 dark:text-amber-400/85 font-sans font-normal select-none pe-[0.12em]">
+        {'\uFD3F'}
+      </span>
+      {ayahs.map((ayah, ayahIndex) => (
+        <React.Fragment key={ayahIndex}>
+          {ayahIndex > 0 && <AyahSeparator />}
+          <FormattedQuranText text={ayah} />
+        </React.Fragment>
+      ))}
+      <span className="text-amber-700/80 dark:text-amber-400/85 font-sans font-normal select-none ps-[0.14em]">
+        {'\uFD3E'}
+      </span>
+    </span>
+  );
+};
+
+/**
+ * Formats full prose text containing `{...}` Quranic quotes and `(عليه السلام)` markers:
+ * renders Quranic quotes in the offline KFGQPC UthmanTaha Mushaf font inside ornate
+ * `﴿ ... ﴾` brackets with proper Wide Kaf, Iqlab, and stop-mark spacing.
+ */
+export const formatStoryContent = (
+  text: string | undefined,
+  options?: QuranFormatOptions
+): React.ReactNode => {
   if (!text) return text;
 
   const segments = parseStorySegments(text);
@@ -97,23 +171,31 @@ export const formatStoryContent = (text: string | undefined): React.ReactNode =>
     }
 
     if (segment.type === 'quran') {
-      return (
-        <span
-          key={index}
-          data-quran-quote="true"
-          className="quran-name text-[1.24em] text-primary dark:text-emerald-300 font-normal inline"
-          dir="rtl"
-        >
-          <span className="text-amber-700/80 dark:text-amber-400/85 font-sans font-normal select-none pe-[0.12em]">{'\uFD3F'}</span>
-          {segment.ayahs.map((ayah, ayahIndex) => (
-            <React.Fragment key={ayahIndex}>
-              {ayahIndex > 0 && <AyahSeparator />}
-              <FormattedQuranText text={ayah} />
-            </React.Fragment>
-          ))}
-          <span className="text-amber-700/80 dark:text-amber-400/85 font-sans font-normal select-none ps-[0.14em]">{'\uFD3E'}</span>
-        </span>
-      );
+      return renderQuranQuoteSpan(segment.ayahs, index, options);
+    }
+
+    return <React.Fragment key={index}>{segment.value}</React.Fragment>;
+  });
+};
+
+/**
+ * Formats hadith texts containing ornate `﴿...﴾` Quranic citations so embedded
+ * ayahs render cleanly in UthmanTaha with stop-mark spacing, AyahSeparator, and highlight.
+ */
+export const formatHadithContent = (
+  text: string | undefined,
+  options?: QuranFormatOptions
+): React.ReactNode => {
+  if (!text) return text;
+
+  const segments = parseHadithSegments(text);
+
+  return segments.map((segment, index) => {
+    if (segment.type === 'quran') {
+      return renderQuranQuoteSpan(segment.ayahs, index, {
+        inheritFontSize: true,
+        ...options,
+      });
     }
 
     return <React.Fragment key={index}>{segment.value}</React.Fragment>;

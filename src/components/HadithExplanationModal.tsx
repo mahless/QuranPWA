@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Lightbulb } from 'lucide-react';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { useScrollLock } from '../hooks/useScrollLock';
+import { formatStoryContent } from '../utils/textFormatters';
 
 interface HadithExplanationModalProps {
   isOpen: boolean;
@@ -74,7 +75,7 @@ export default function HadithExplanationModal({
                 <div className="prose prose-sm dark:prose-invert max-w-none">
                   {explanation ? (
                     <div className="space-y-4 text-justify leading-normal text-base font-bold text-black dark:text-[#d4b483] whitespace-pre-line">
-                      {explanation}
+                      {formatStoryContent(explanation)}
                     </div>
                   ) : (
                     <div className="text-center py-10 space-y-3">

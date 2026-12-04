@@ -60,13 +60,23 @@ interface AppState {
   incrementModalCount: () => void;
   decrementModalCount: () => void;
   resetModalCount: () => void;
+  restoreBackup: (data: {
+    theme: 'light' | 'dark' | 'auto';
+    fontSize: number;
+    uiFontSize: number;
+    lastReadSurah: number | null;
+    bookmarks: Bookmark[];
+    favoriteHadiths: number[];
+    notificationsEnabled: boolean;
+    notificationTime: string;
+  }) => void;
 }
 
 export const useStore = create<AppState>()(
   persist(
     (set, get) => ({
       theme: 'auto',
-      fontSize: 16,
+      fontSize: 24,
       uiFontSize: 16,
       lastReadSurah: null,
       bookmarks: [],
@@ -116,12 +126,29 @@ export const useStore = create<AppState>()(
       incrementModalCount: () => set((state) => ({ modalCount: state.modalCount + 1 })),
       decrementModalCount: () => set((state) => ({ modalCount: Math.max(0, state.modalCount - 1) })),
       resetModalCount: () => set({ modalCount: 0 }),
+      restoreBackup: (data) => set({
+        theme: data.theme,
+        fontSize: data.fontSize,
+        uiFontSize: data.uiFontSize,
+        lastReadSurah: data.lastReadSurah,
+        bookmarks: data.bookmarks,
+        favoriteHadiths: data.favoriteHadiths,
+        notificationsEnabled: data.notificationsEnabled,
+        notificationTime: data.notificationTime,
+      }),
     }),
     {
       name: 'quran-guide-storage',
       storage: createJSONStorage(() => webStorage),
       partialize: (state) => {
-        const { modalCount, incrementModalCount, decrementModalCount, ...persistedState } = state;
+        const {
+          modalCount,
+          incrementModalCount,
+          decrementModalCount,
+          resetModalCount,
+          restoreBackup,
+          ...persistedState
+        } = state;
         return persistedState;
       },
     }

@@ -289,34 +289,40 @@ export default function SurahDetails() {
     }
   };
 
-  const toggleVerseBookmark = (verseNumber: number) => {
-    const bookmark = bookmarks.find(b => b.surahId === Number(id) && b.verseNumber === verseNumber && !b.juzNumber);
+  const toggleVerseBookmark = (verseNumber: number, targetSurahId: number = Number(id)) => {
+    const bookmark = bookmarks.find(b => b.surahId === targetSurahId && b.verseNumber === verseNumber && !b.juzNumber);
     if (bookmark) {
       removeBookmark(bookmark.id);
-    } else if (surahMetadata) {
-      addBookmark({
-        surahId: surahMetadata.number,
-        surahName: surahMetadata.name,
-        verseNumber
-      });
+    } else {
+      const targetSurahName = resolveVerseSurahName(surahsData as any[], targetSurahId, surahMetadata?.name || '');
+      if (targetSurahName && targetSurahId) {
+        addBookmark({
+          surahId: targetSurahId,
+          surahName: targetSurahName,
+          verseNumber
+        });
+      }
     }
   };
 
-  const isVerseBookmarked = (verseNumber: number) => {
-    return bookmarks.some(b => b.surahId === Number(id) && b.verseNumber === verseNumber && !b.juzNumber);
+  const isVerseBookmarked = (verseNumber: number, targetSurahId: number = Number(id)) => {
+    return bookmarks.some(b => b.surahId === targetSurahId && b.verseNumber === verseNumber && !b.juzNumber);
   };
 
-  const toggleJuzBookmark = (juzNumber: number, verseNumber: number) => {
+  const toggleJuzBookmark = (juzNumber: number, verseNumber: number, targetSurahId: number = Number(id)) => {
     const bookmark = bookmarks.find(b => b.juzNumber === juzNumber);
     if (bookmark) {
       removeBookmark(bookmark.id);
-    } else if (surahMetadata) {
-      addBookmark({
-        surahId: surahMetadata.number,
-        surahName: surahMetadata.name,
-        verseNumber,
-        juzNumber
-      });
+    } else {
+      const targetSurahName = resolveVerseSurahName(surahsData as any[], targetSurahId, surahMetadata?.name || '');
+      if (targetSurahName && targetSurahId) {
+        addBookmark({
+          surahId: targetSurahId,
+          surahName: targetSurahName,
+          verseNumber,
+          juzNumber
+        });
+      }
     }
   };
 
@@ -690,7 +696,7 @@ export default function SurahDetails() {
                           <div className="w-full flex items-center justify-center my-6">
                             <div className="h-[1px] bg-amber-500/20 flex-grow"></div>
                             <button
-                              onClick={() => toggleJuzBookmark(juz.juz, verse.number)}
+                              onClick={() => toggleJuzBookmark(juz.juz, verse.number, verse.surahId)}
                               className={`mx-6 px-4 py-2 rounded-full border-2 transition-all flex items-center gap-3 font-black text-lg tracking-widest ${
                                 bookmarked
                                   ? 'border-amber-500 bg-amber-500 text-white shadow-md shadow-amber-500/20'
@@ -717,13 +723,15 @@ export default function SurahDetails() {
                       </span>
                       {" "}
                       <button 
-                        onClick={() => toggleVerseBookmark(verse.number)}
+                        type="button"
+                        onClick={() => toggleVerseBookmark(verse.number, verse.surahId)}
                         className={`inline-flex items-center justify-center align-middle translate-y-[-0.1em] transition-all active:scale-90`}
-                        title={isVerseBookmarked(verse.number) ? "إزالة العلامة المرجعية للآية" : "حفظ الآية كعلامة مرجعية"}
+                        title={isVerseBookmarked(verse.number, verse.surahId) ? "إزالة العلامة المرجعية للآية" : "حفظ الآية كعلامة مرجعية"}
+                        aria-label={isVerseBookmarked(verse.number, verse.surahId) ? `إزالة العلامة المرجعية للآية ${verse.number}` : `حفظ الآية ${verse.number} كعلامة مرجعية`}
                       >
                         <AyahNumber 
                           number={verse.number} 
-                          isBookmarked={isVerseBookmarked(verse.number)}
+                          isBookmarked={isVerseBookmarked(verse.number, verse.surahId)}
                           size="md"
                         />
                       </button>

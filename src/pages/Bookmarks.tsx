@@ -6,6 +6,7 @@ import { useStore } from '../store/useStore';
 import { formatJuzLabel } from '../utils/arabicUtils';
 import hadithData from '../data/hadith/hadith01.json';
 import { getFavoriteHadithsList } from '../utils/hadithFavorites';
+import { formatHadithContent } from '../utils/textFormatters';
 
 export default function Bookmarks() {
   const { bookmarks, removeBookmark, favoriteHadiths, removeFavoriteHadith } = useStore();
@@ -181,10 +182,10 @@ export default function Bookmarks() {
 
                 <Link to={`/library/hadith?id=${h.id}`} className="block space-y-2">
                   <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300 leading-normal">
-                    {h.chapter}
+                    {formatHadithContent(h.chapter, { inheritFontSize: false, compact: true })}
                   </h3>
                   <p className="quran-text !text-lg !leading-relaxed text-slate-800 dark:text-slate-100 line-clamp-4">
-                    {h.hadith}
+                    {formatHadithContent(h.hadith, { compact: true })}
                   </p>
                 </Link>
 

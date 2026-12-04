@@ -1,12 +1,33 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import staticTafsirs from '../data/static_tafsirs.json';
 import QuranVerse from '../components/QuranVerse';
+import { formatStoryContent } from '../utils/textFormatters';
 
 export default function StaticTafsirs() {
-  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [searchParams] = useSearchParams();
+  const focusedIdx = useMemo(() => {
+    const raw = searchParams.get('idx');
+    if (raw === null) return null;
+    const parsed = Number(raw);
+    return Number.isInteger(parsed) && parsed >= 0 && parsed < staticTafsirs.length ? parsed : null;
+  }, [searchParams]);
+
+  const [expandedId, setExpandedId] = useState<number | null>(focusedIdx);
+
+  useEffect(() => {
+    if (focusedIdx === null) return;
+    setExpandedId(focusedIdx);
+    const timer = window.setTimeout(() => {
+      const el = document.getElementById(`tafsir-${focusedIdx}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [focusedIdx]);
 
   const toggleExpand = (id: number) => {
     setExpandedId(expandedId === id ? null : id);
@@ -18,6 +39,7 @@ export default function StaticTafsirs() {
         <header className="glass rounded-2xl px-2 py-4 flex items-center gap-4 max-w-2xl mx-auto card-shadow">
           <Link 
             to="/library"
+            aria-label="الرجوع إلى المكتبة"
             className="w-10 h-10 rounded-full bg-black/5 dark:bg-white/5 flex items-center justify-center text-black dark:text-white active:bg-black/10 dark:active:bg-white/10 transition-colors"
           >
             <ArrowRight size={20} />
@@ -35,10 +57,15 @@ export default function StaticTafsirs() {
         {staticTafsirs.map((item, index) => (
           <motion.div
             key={index}
+            id={`tafsir-${index}`}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.05 }}
-            className="glass rounded-[2rem] card-shadow overflow-hidden border border-transparent active:border-primary/20 dark:active:border-emerald-500/20 transition-all"
+            className={`glass rounded-[2rem] card-shadow overflow-hidden border transition-all ${
+              focusedIdx === index
+                ? 'border-primary/50 dark:border-emerald-500/50 ring-2 ring-primary/30 dark:ring-emerald-500/30'
+                : 'border-transparent active:border-primary/20 dark:active:border-emerald-500/20'
+            }`}
           >
             <div 
               className="p-4 cursor-pointer"
@@ -81,7 +108,7 @@ export default function StaticTafsirs() {
                         <span className="text-xs font-bold uppercase tracking-wider">التفسير والتدبر</span>
                       </div>
                       <p className="text-lg text-black/80 dark:text-slate-300 leading-normal text-right font-medium relative z-10">
-                        {item.explanation}
+                        {formatStoryContent(item.explanation)}
                       </p>
                       <div className="absolute -left-4 -bottom-4 w-16 h-16 bg-primary/5 rounded-full blur-2xl" />
                     </div>

@@ -7,9 +7,10 @@ import storiesData from '../data/stories.json';
 import VerseExplanationModal from '../components/VerseExplanationModal';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 import QuranVerse from '../components/QuranVerse';
-import { getDailyFeaturedStories, getDailyRotatedStaticVerse } from '../utils/arabicUtils';
-import { formatPeaceBeUponHim } from '../utils/textFormatters';
+import { getDailyFeaturedStories, getDailyRotatedStaticVerse, getLocalDateKey, resolveVerseSurahName } from '../utils/arabicUtils';
+import { formatPeaceBeUponHim, formatStoryContent, formatHadithContent } from '../utils/textFormatters';
 import staticTafsirs from '../data/static_tafsirs.json';
+import surahsData from '../data/surahs.json';
 import hadithDailyData from '../data/hadith/hadith_daily.json';
 import QuranWirdCard from '../components/QuranWirdCard';
 import AyahNumber from '../components/AyahNumber';
@@ -20,17 +21,21 @@ const categories = [
   { id: 'stories', title: 'القصص', icon: ScrollText, color: 'bg-amber-500', darkColor: 'dark:bg-amber-500/20 dark:text-amber-400', path: '/stories' },
 ];
 
-const getLocalDateKey = (date: Date = new Date()) =>
-  `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
-
 export default function Home() {
   const [isExplanationOpen, setIsExplanationOpen] = useState(false);
   const [isHadithExplanationOpen, setIsHadithExplanationOpen] = useState(false);
   const [isDevModalOpen, setIsDevModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'ayah' | 'hadith'>('ayah');
-  const [dailyVerseText, setDailyVerseText] = useState("إِنَّ هَذَا الْقُرْآنَ يَهْدِي لِلَّتِي هِيَ أَقْوَمُ");
+  const [dailyVerseText, setDailyVerseText] = useState("إِنَّ هَٰذَا ٱلْقُرْءَانَ يَهْدِى لِلَّتِى هِىَ أَقْوَمُ");
   const [dateKey, setDateKey] = useState(() => getLocalDateKey());
+  const [wordMeaningsData, setWordMeaningsData] = useState<Record<string, { w: string; m: string }[]>>({});
   const { favoriteHadiths, toggleFavoriteHadith } = useStore();
+
+  useEffect(() => {
+    import('../data/word_meanings_seraj.json')
+      .then((data) => setWordMeaningsData(data.default || data))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     let timerId: number | undefined;
@@ -98,6 +103,20 @@ export default function Home() {
     }
   }, [dailyVerseData]);
 
+  const dailyVerseSurahNumber = React.useMemo(() => {
+    if (!dailyVerseData) return null;
+    if (typeof (dailyVerseData as any).surah_number === 'number') {
+      return (dailyVerseData as any).surah_number as number;
+    }
+    const found = (surahsData as any[]).find((s) => s.name === dailyVerseData.surah);
+    return found?.number ?? null;
+  }, [dailyVerseData]);
+
+  const dailyVerseWordMeanings = React.useMemo(() => {
+    if (!dailyVerseSurahNumber || !dailyVerseData?.ayah_number) return [];
+    return wordMeaningsData[`${dailyVerseSurahNumber}:${dailyVerseData.ayah_number}`] || [];
+  }, [dailyVerseSurahNumber, dailyVerseData, wordMeaningsData]);
+
   return (
     <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto">
       <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
@@ -121,9 +140,10 @@ export default function Home() {
         isOpen={isExplanationOpen}
         onClose={() => setIsExplanationOpen(false)}
         verseText={dailyVerseText}
-        surahName={dailyVerseData?.surah || ""}
+        surahName={resolveVerseSurahName(surahsData as any[], dailyVerseSurahNumber, dailyVerseData?.surah || "")}
         ayahNumber={dailyVerseData?.ayah_number || 0}
         explanation={dailyVerseData?.explanation || ""}
+        wordMeanings={dailyVerseWordMeanings}
         sourceLabel="تدبرات وتفاسير قرآنية ميسّرة"
       />
 
@@ -202,10 +222,10 @@ export default function Home() {
                     <span className="text-xs font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest">{dailyHadith.book}</span>
                   </div>
                   <p className="quran-text !text-[22px] !leading-relaxed text-slate-800 dark:text-slate-100 text-center px-2">
-                    {dailyHadith.hadith}
+                    {formatHadithContent(dailyHadith.hadith)}
                   </p>
                   <div className="flex items-center justify-between w-full mt-4 px-1 gap-2">
-                    <p className="text-xs text-black/60 dark:text-slate-400 font-bold truncate">{dailyHadith.chapter}</p>
+                    <p className="text-xs text-black/60 dark:text-slate-400 font-bold truncate">{formatHadithContent(dailyHadith.chapter, { inheritFontSize: false, compact: true })}</p>
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
@@ -328,7 +348,7 @@ export default function Home() {
               </div>
               <div>
                 <h4 className="text-lg font-bold text-black dark:text-slate-100">{formatPeaceBeUponHim(story.title)}</h4>
-                <p className="text-xs text-black/60 dark:text-slate-400 line-clamp-1">{formatPeaceBeUponHim(story.summary)}</p>
+                <p className="text-xs text-black/60 dark:text-slate-400 line-clamp-1">{formatStoryContent(story.summary, { compact: true })}</p>
               </div>
             </Link>
           ))}

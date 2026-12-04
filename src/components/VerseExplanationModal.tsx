@@ -4,6 +4,8 @@ import { X, Lightbulb, BookOpen } from 'lucide-react';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { useScrollLock } from '../hooks/useScrollLock';
 import AyahNumber from './AyahNumber';
+import { FormattedQuranText } from './FormattedQuranText';
+import { formatStoryContent } from '../utils/textFormatters';
 
 interface VerseExplanationModalProps {
   isOpen: boolean;
@@ -81,6 +83,14 @@ export default function VerseExplanationModal({
             {/* Content */}
             <div className="flex-grow overflow-y-auto px-6 py-4 custom-scrollbar no-scrollbar text-right">
               <div className="space-y-6">
+                {verseText && (
+                  <div className="p-4 rounded-2xl bg-emerald-500/5 dark:bg-emerald-500/10 border border-emerald-500/15 text-center">
+                    <p className="quran-text-center text-2xl leading-[2.1] text-slate-900 dark:text-emerald-50">
+                      <FormattedQuranText text={verseText} />
+                    </p>
+                  </div>
+                )}
+
                 {/* Explanation Text */}
                 <div className="space-y-4">
                   <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 mb-2">
@@ -89,8 +99,8 @@ export default function VerseExplanationModal({
                   </div>
                   <div className="prose prose-sm dark:prose-invert max-w-none">
                     {explanation ? (
-                      <div className="space-y-4 text-justify leading-normal text-base font-bold text-black dark:text-[#d4b483] whitespace-pre-line font-janna">
-                        {explanation}
+                      <div className="space-y-4 text-justify leading-normal text-base font-bold text-black dark:text-[#d4b483] whitespace-pre-line">
+                        {formatStoryContent(explanation)}
                       </div>
                     ) : (
                       <div className="text-center py-10 space-y-3">
@@ -114,8 +124,12 @@ export default function VerseExplanationModal({
                       </div>
                       <div className="space-y-2">
                         {wordMeanings.map((m, idx) => (
-                          <div key={idx} className="text-sm sm:text-base text-slate-700 dark:text-slate-300 font-janna">
-                            <span className="font-black text-black dark:text-white">{m.w}</span>: {m.m}
+                          <div key={idx} className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
+                            <span className="quran-name text-xl font-normal text-primary dark:text-emerald-300">
+                              <FormattedQuranText text={m.w} />
+                            </span>
+                            {': '}
+                            <span>{formatStoryContent(m.m)}</span>
                           </div>
                         ))}
                       </div>

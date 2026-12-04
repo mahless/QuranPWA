@@ -98,6 +98,8 @@ export default function BottomNav() {
                 return (
                   <button
                     key={item.path}
+                    type="button"
+                    aria-label={item.label}
                     tabIndex={isBarShown ? 0 : -1}
                     onClick={() => setIsSettingsOpen(true)}
                     className={cn(
@@ -118,6 +120,7 @@ export default function BottomNav() {
                   <NavLink
                     key={item.path}
                     to={item.path}
+                    aria-label="رسالة لقلبك"
                     tabIndex={isBarShown ? 0 : -1}
                     className={({ isActive }) =>
                       cn(

@@ -1,17 +1,34 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, ChevronDown, ChevronUp, Sparkles, Heart } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import prophetData from '../data/prophet_muhammad.json';
 import surahsData from '../data/surahs.json';
 import QuranVerse from '../components/QuranVerse';
 import { formatStoryContent } from '../utils/textFormatters';
 
-const stripQuranBraces = (text: string): string =>
-  text.replace(/[{}]/g, '').replace(/\s*\*\s*/g, ' ');
-
 export default function ProphetMuhammad() {
-  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [searchParams] = useSearchParams();
+  const focusedTopic = useMemo(() => {
+    const raw = searchParams.get('topic');
+    if (raw === null) return null;
+    const parsed = Number(raw);
+    return Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
+  }, [searchParams]);
+
+  const [expandedId, setExpandedId] = useState<number | null>(focusedTopic);
+
+  useEffect(() => {
+    if (focusedTopic === null) return;
+    setExpandedId(focusedTopic);
+    const timer = window.setTimeout(() => {
+      const el = document.getElementById(`prophet-topic-${focusedTopic}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [focusedTopic]);
 
   const surahNumberByName = useMemo(() => {
     const map = new Map<string, number>();
@@ -78,10 +95,15 @@ export default function ProphetMuhammad() {
                 return (
                   <motion.div
                     key={globalIndex}
+                    id={`prophet-topic-${globalIndex}`}
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: globalIndex * 0.03 }}
-                    className="glass rounded-[2rem] card-shadow overflow-hidden border border-transparent active:border-emerald-500/20 dark:active:border-emerald-500/20 transition-all"
+                    className={`glass rounded-[2rem] card-shadow overflow-hidden border transition-all ${
+                      focusedTopic === globalIndex
+                        ? 'border-emerald-500/50 ring-2 ring-emerald-500/40'
+                        : 'border-transparent active:border-emerald-500/20 dark:active:border-emerald-500/20'
+                    }`}
                   >
                     <div
                       className="p-4 cursor-pointer"
@@ -102,7 +124,7 @@ export default function ProphetMuhammad() {
                       </div>
 
                       <p className="text-xs text-black/50 dark:text-slate-500 leading-normal line-clamp-2 px-1">
-                        {stripQuranBraces(topic.content)}
+                        {formatStoryContent(topic.content, { compact: true })}
                       </p>
                     </div>
 

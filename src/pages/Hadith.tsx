@@ -6,6 +6,7 @@ import hadithData from '../data/hadith/hadith01.json';
 import { arabicIncludes, getArabicMatchScore } from '../utils/arabicUtils';
 import { filterHadithsByFavorites } from '../utils/hadithFavorites';
 import { useStore } from '../store/useStore';
+import { formatHadithContent } from '../utils/textFormatters';
 
 export default function Hadith() {
   const navigate = useNavigate();
@@ -269,12 +270,12 @@ export default function Hadith() {
                     <div className="flex gap-2">
                       <Quote size={18} className="text-emerald-500 shrink-0 mt-1 opacity-40" />
                       <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300 leading-normal">
-                        {h.chapter}
+                        {formatHadithContent(h.chapter, { inheritFontSize: false, compact: true })}
                       </h3>
                     </div>
                     
                     <p className="quran-text !text-2xl !leading-relaxed text-slate-800 dark:text-slate-100 py-2">
-                      {h.hadith}
+                      {formatHadithContent(h.hadith)}
                     </p>
 
                     <div className="flex items-center gap-2 pt-4 border-t border-slate-100 dark:border-slate-800">

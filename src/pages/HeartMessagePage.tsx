@@ -4,6 +4,8 @@ import { Mail, Share2, ArrowRight, Heart, Sparkles, BookOpenText, Check } from '
 import { useNavigate } from 'react-router-dom';
 import dailyData from '../data/daily_data.json';
 import { FormattedQuranText } from '../components/FormattedQuranText';
+import { AyahSeparator, formatStoryContent } from '../utils/textFormatters';
+import { getLocalDateKey } from '../utils/arabicUtils';
 
 interface MessageContent {
   verse: string;
@@ -31,7 +33,7 @@ export default function HeartMessagePage() {
   }, []);
 
   const checkLastOpened = () => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalDateKey();
     const value =
       localStorage.getItem('last_opened_date') ||
       localStorage.getItem('CapacitorStorage.last_opened_date');
@@ -52,11 +54,10 @@ export default function HeartMessagePage() {
     const periodData = isMorning ? dayData.morning : dayData.evening;
 
     let combinedAdhkar = [...periodData.adhkar];
-    let combinedVerses = [periodData.verse];
+    const fridayVerses = isFriday ? dailyData.friday_special.verses : [];
 
     if (isFriday) {
       combinedAdhkar = [...combinedAdhkar, ...dailyData.friday_special.adhkar];
-      combinedVerses = [...combinedVerses, ...dailyData.friday_special.verses];
     }
 
     setDisplayData({
@@ -65,6 +66,7 @@ export default function HeartMessagePage() {
       adhkar: combinedAdhkar.slice(0, 5), // Limit to 5 for UI clarity
       motivation: dayData.motivation,
       isFriday,
+      fridayVerses,
       fridayReminder: isFriday ? dailyData.friday_special.reminder : null
     });
   };
@@ -82,7 +84,7 @@ export default function HeartMessagePage() {
     setLoading(true);
 
     setTimeout(() => {
-      const today = new Date().toISOString().split('T')[0];
+      const today = getLocalDateKey();
       localStorage.setItem('last_opened_date', today);
 
       prepareData();
@@ -94,7 +96,14 @@ export default function HeartMessagePage() {
   const handleShare = async () => {
     if (!displayData) return;
 
-    const shareText = `💌 رسالة لقلبك اليوم:\n\n📖 قال تعالى: "${displayData.verse}" [سورة ${displayData.surah}]\n\n✨ ${displayData.motivation}\n\n📱 تم الإرسال عبر تطبيق دليل القرآن`;
+    const cleanVerse = String(displayData.verse)
+      .split('*')
+      .map((v: string) => v.trim())
+      .filter(Boolean)
+      .join(' ۝ ');
+    const cleanMotivation = String(displayData.motivation).replace(/[{}]/g, '');
+
+    const shareText = `💌 رسالة لقلبك اليوم:\n\n📖 قال تعالى: ﴿${cleanVerse}﴾ [سورة ${displayData.surah}]\n\n✨ ${cleanMotivation}\n\n📱 تم الإرسال عبر تطبيق دليل القرآن`;
 
     try {
       if (typeof navigator !== 'undefined' && navigator.share) {
@@ -119,21 +128,26 @@ export default function HeartMessagePage() {
 
   return (
     <div className="min-h-screen bg-[#FDFBF7] dark:bg-dark-bg transition-colors duration-500 pb-40">
-      {/* Header */}
-      <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-40 px-2.5 py-2 bg-[#FDFBF7]/85 dark:bg-dark-bg/85 backdrop-blur-md">
-        <div className="max-w-2xl mx-auto flex items-center justify-between">
-          <button 
+      {/* Unified Floating Header */}
+      <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
+        <header className="glass rounded-2xl px-2 py-3 flex items-center justify-between max-w-2xl mx-auto card-shadow">
+          <button
+            type="button"
             onClick={() => navigate(-1)}
-            className="w-10 h-10 rounded-xl bg-white dark:bg-slate-800 shadow-sm flex items-center justify-center text-slate-600 dark:text-slate-300 active:scale-95 transition-all"
+            aria-label="الرجوع"
+            className="w-10 h-10 rounded-full bg-black/5 dark:bg-white/5 flex items-center justify-center text-slate-600 dark:text-slate-300 active:scale-95 transition-all"
           >
             <ArrowRight size={20} />
           </button>
-          <h1 className="text-xl font-black text-slate-800 dark:text-white">رسالة لقلبك</h1>
-          <div className="w-10" /> {/* Spacer */}
-        </div>
+          <div className="text-center">
+            <h1 className="text-lg font-black text-slate-800 dark:text-white leading-none">رسالة لقلبك</h1>
+            <p className="text-[11px] text-black/55 dark:text-slate-400 font-medium mt-1">نفحة قرآنية وذكر يطمئن به قلبك</p>
+          </div>
+          <div className="w-10" aria-hidden="true" />
+        </header>
       </div>
 
-      <div className="pt-24 px-2.5 max-w-2xl mx-auto">
+      <div className="pt-28 px-2 max-w-2xl mx-auto">
         <AnimatePresence mode="wait">
           {!isOpened && !loading && (
             <motion.div 
@@ -238,11 +252,17 @@ export default function HeartMessagePage() {
                     <Sparkles size={16} className="text-emerald-500" />
                     <div className="h-[1px] w-8 bg-emerald-500/20" />
                   </div>
-                  <h3 
-                    className="quran-text-center text-3xl leading-[2.1] text-slate-800 dark:text-emerald-50 mb-4"
-                    style={{ fontFamily: 'var(--font-quran)' }}
-                  >
-                    <FormattedQuranText text={displayData.verse} />
+                  <h3 className="quran-text-center text-3xl leading-[2.1] text-slate-800 dark:text-emerald-50 mb-4">
+                    {String(displayData.verse)
+                      .split('*')
+                      .map((ayah: string) => ayah.trim())
+                      .filter(Boolean)
+                      .map((ayah: string, idx: number) => (
+                        <React.Fragment key={idx}>
+                          {idx > 0 && <AyahSeparator />}
+                          <FormattedQuranText text={ayah} />
+                        </React.Fragment>
+                      ))}
                   </h3>
                   <div className="inline-block px-4 py-1.5 bg-emerald-500/10 dark:bg-emerald-400/10 text-emerald-600 dark:text-emerald-400 rounded-full text-base quran-name">
                     سورة {displayData.surah}
@@ -263,7 +283,7 @@ export default function HeartMessagePage() {
                       <div className="w-6 h-6 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-[10px] font-bold shrink-0">
                         {idx + 1}
                       </div>
-                      <p className="text-sm font-bold text-slate-700 dark:text-slate-300 leading-relaxed">{dhikr}</p>
+                      <p className="text-sm font-bold text-slate-700 dark:text-slate-300 leading-relaxed">{formatStoryContent(dhikr)}</p>
                     </motion.div>
                   ))}
                 </div>
@@ -271,17 +291,26 @@ export default function HeartMessagePage() {
                 {/* Motivation Section */}
                 <div className="p-4 bg-emerald-500/5 dark:bg-emerald-400/5 rounded-3xl border border-emerald-500/10 dark:border-emerald-400/10 mb-5">
                   <p className="text-slate-600 dark:text-slate-300 text-center font-medium leading-relaxed">
-                    " {displayData.motivation} "
+                    " {formatStoryContent(displayData.motivation)} "
                   </p>
                 </div>
 
-                {/* Friday Special Reminder */}
+                {/* Friday Special Reminder & Verses */}
                 {displayData.isFriday && (
-                   <div className="p-4 bg-amber-50 dark:bg-amber-900/20 rounded-3xl border border-amber-100 dark:border-amber-800/50 mb-5 text-center">
+                  <div className="p-4 bg-amber-50 dark:bg-amber-900/20 rounded-3xl border border-amber-100 dark:border-amber-800/50 mb-5 text-center space-y-3">
                     <p className="text-amber-700 dark:text-amber-400 text-sm font-black flex items-center justify-center gap-2">
-                       {displayData.fridayReminder}
+                      {displayData.fridayReminder}
                     </p>
-                   </div>
+                    {Array.isArray(displayData.fridayVerses) && displayData.fridayVerses.length > 0 && (
+                      <div className="space-y-2 pt-2 border-t border-amber-200/50 dark:border-amber-700/40">
+                        {displayData.fridayVerses.map((fv: string, idx: number) => (
+                          <p key={idx} className="quran-text-center text-xl leading-[2] text-amber-900 dark:text-amber-200">
+                            <FormattedQuranText text={fv} />
+                          </p>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 )}
 
                 {/* Actions */}
