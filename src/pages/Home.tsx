@@ -137,7 +137,7 @@ export default function Home() {
             </div>
             <div>
               <h1 className="text-2xl font-black text-primary dark:text-emerald-400 text-shadow-emerald" style={{ fontFamily: 'var(--font-cairo)' }}>المصحف الشريف</h1>
-              <p className="text-xs text-black/60 dark:text-slate-400 font-medium">دليلك لرحلة بين آيات القرآن والقصص</p>
+              <p className="text-xs text-black/60 dark:text-slate-400 font-medium">دليلك لرحلة بين القرآن والسنة</p>
             </div>
           </div>
           <div className="flex items-center gap-2">

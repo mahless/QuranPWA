@@ -113,11 +113,14 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const [isExporting, setIsExporting] = React.useState(false);
   const [isImporting, setIsImporting] = React.useState(false);
   const [backupStatus, setBackupStatus] = React.useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [notificationStatus, setNotificationStatus] = React.useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [isTestingNotification, setIsTestingNotification] = React.useState(false);
 
   React.useEffect(() => {
     if (isOpen) {
       setBackupMeta(getStoredBackupMeta());
       setBackupStatus(null);
+      setNotificationStatus(null);
     }
   }, [isOpen]);
 
@@ -238,10 +241,17 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 <div className="flex flex-col gap-1">
                   {/* Toggle */}
                   <div 
-                    onClick={() => {
+                    onClick={async () => {
                       const newValue = !notificationsEnabled;
                       setNotificationsEnabled(newValue);
-                      notificationService.updateSchedule();
+                      setNotificationStatus(null);
+                      const result = await notificationService.updateSchedule(true);
+                      if (!result.ok && newValue) {
+                        setNotificationsEnabled(false);
+                        setNotificationStatus({ type: 'error', message: result.message });
+                      } else if (newValue) {
+                        setNotificationStatus({ type: 'success', message: result.message });
+                      }
                     }}
                     className={`flex items-center justify-between p-3 rounded-2xl cursor-pointer transition-all ${
                       notificationsEnabled 
@@ -380,10 +390,14 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                                       </span>
                                     </p>
                                     <button
-                                      onClick={() => {
+                                      onClick={async () => {
                                         setNotificationTime(localNotificationTime);
-                                        notificationService.updateSchedule();
                                         setIsTimePickerVisible(false);
+                                        const result = await notificationService.updateSchedule(true);
+                                        setNotificationStatus({
+                                          type: result.ok ? 'success' : 'error',
+                                          message: result.message,
+                                        });
                                       }}
                                       className="px-4 py-1.5 bg-primary dark:bg-emerald-500 text-white rounded-xl text-xs font-black shadow-lg shadow-primary/20 dark:shadow-emerald-500/20 active:scale-95 transition-all"
                                     >
@@ -395,12 +409,48 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                             )}
                           </AnimatePresence>
                         </div>
-                        <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1.5 px-1 text-right leading-relaxed">
-                          * تذكير الويب يعمل أثناء فتح التطبيق أو بقائه نشطاً في المتصفح.
-                        </p>
+                        <div className="mt-2 flex items-center justify-between gap-2 px-1">
+                          <p className="text-[11px] text-slate-400 dark:text-slate-500 text-right leading-relaxed">
+                            * تصلك الإشعارات اليومية في موعدها حتى عند إغلاق التطبيق تماماً.
+                          </p>
+                          <button
+                            type="button"
+                            disabled={isTestingNotification}
+                            onClick={async () => {
+                              if (isTestingNotification) return;
+                              setIsTestingNotification(true);
+                              const result = await notificationService.sendTestNotification();
+                              setNotificationStatus({
+                                type: result.ok ? 'success' : 'error',
+                                message: result.message,
+                              });
+                              setIsTestingNotification(false);
+                            }}
+                            className="shrink-0 px-2.5 py-1 rounded-lg bg-primary/10 dark:bg-emerald-500/10 text-primary dark:text-emerald-400 text-[11px] font-black border border-primary/20 dark:border-emerald-500/20 active:scale-95 transition-all disabled:opacity-50"
+                          >
+                            {isTestingNotification ? 'جاري الإرسال...' : 'تجربة الإشعار'}
+                          </button>
+                        </div>
                       </motion.div>
                     )}
                   </AnimatePresence>
+
+                  {notificationStatus && (
+                    <div
+                      className={`mt-2 flex items-start gap-2 rounded-xl px-3 py-2 text-[11px] font-bold leading-relaxed ${
+                        notificationStatus.type === 'success'
+                          ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20'
+                          : 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20'
+                      }`}
+                    >
+                      {notificationStatus.type === 'success' ? (
+                        <CheckCircle2 size={14} className="shrink-0 mt-0.5" />
+                      ) : (
+                        <AlertCircle size={14} className="shrink-0 mt-0.5" />
+                      )}
+                      <span>{notificationStatus.message}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
