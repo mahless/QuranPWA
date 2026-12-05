@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useStore } from '../store/useStore';
 import { formatJuzLabel } from '../utils/arabicUtils';
+import { getBookmarkRoute } from '../utils/quranRangeUtils';
 import hadithData from '../data/hadith/hadith01.json';
 import { getFavoriteHadithsList } from '../utils/hadithFavorites';
 import { formatHadithContent } from '../utils/textFormatters';
@@ -96,7 +97,7 @@ export default function Bookmarks() {
                   className="glass p-4 rounded-2xl card-shadow flex items-center justify-between group bg-white/50 dark:bg-slate-800/50"
                 >
                   <Link
-                    to={bookmark.verseNumber ? `/surahs/${bookmark.surahId}?v=${bookmark.verseNumber}` : `/surahs/${bookmark.surahId}`}
+                    to={getBookmarkRoute(bookmark)}
                     className="flex-1 flex flex-col"
                   >
                     <h3 className="text-xl quran-name text-slate-800 dark:text-slate-200 mb-1 leading-tight flex items-center gap-2">
@@ -126,7 +127,7 @@ export default function Bookmarks() {
                       <Trash2 size={18} />
                     </button>
                     <Link 
-                      to={bookmark.verseNumber ? `/surahs/${bookmark.surahId}?v=${bookmark.verseNumber}` : `/surahs/${bookmark.surahId}`}
+                      to={getBookmarkRoute(bookmark)}
                       aria-label={`الذهاب إلى سورة ${bookmark.surahName}`}
                       className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary active:bg-primary active:text-white transition-colors"
                       title="الذهاب للعلامة"

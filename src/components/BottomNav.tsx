@@ -103,14 +103,29 @@ export default function BottomNav() {
                     tabIndex={isBarShown ? 0 : -1}
                     onClick={() => setIsSettingsOpen(true)}
                     className={cn(
-                      "relative flex flex-col items-center gap-1 transition-all duration-300",
+                      "relative flex flex-col items-center gap-1 px-2 py-1 transition-all duration-300",
                       isSettingsOpen
-                        ? "text-primary dark:text-emerald-400 scale-110 active:scale-95"
+                        ? "text-primary dark:text-emerald-400 scale-105 active:scale-95"
                         : "text-slate-600 active:text-black dark:text-slate-400 dark:active:text-slate-200 active:scale-95"
                     )}
                   >
-                    <item.icon size={22} strokeWidth={isSettingsOpen ? 2.5 : 2} />
-                    <span className="text-xs font-black tracking-tighter">{item.label}</span>
+                    {isSettingsOpen && (
+                      <motion.span
+                        layoutId="activeNavGlow"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -inset-x-1.5 -inset-y-1 rounded-full bg-emerald-500/12 dark:bg-emerald-400/15 blur-[6px] shadow-[0_0_12px_rgba(16,185,129,0.2)] dark:shadow-[0_0_15px_rgba(16,185,129,0.28)]"
+                      />
+                    )}
+                    <item.icon size={22} strokeWidth={isSettingsOpen ? 2.5 : 2} className="relative z-10" />
+                    <span className="relative z-10 text-xs font-black tracking-tighter">{item.label}</span>
+                    {isSettingsOpen && (
+                      <motion.div
+                        layoutId="activeNav"
+                        transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+                        className="relative z-10 w-1 h-1 -mb-1 rounded-full bg-primary dark:bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.45)]"
+                      />
+                    )}
                   </button>
                 );
               }
@@ -122,32 +137,46 @@ export default function BottomNav() {
                     to={item.path}
                     aria-label="رسالة لقلبك"
                     tabIndex={isBarShown ? 0 : -1}
-                    className={({ isActive }) =>
-                      cn(
+                    className={({ isActive }) => {
+                      const active = isActive && !isSettingsOpen;
+                      return cn(
                         "relative flex flex-col items-center justify-center transition-all duration-300",
-                        isActive ? "scale-110" : "active:scale-95"
-                      )
-                    }
+                        active ? "scale-105" : "active:scale-95"
+                      );
+                    }}
                   >
-                    {({ isActive }) => (
-                      <div className={cn(
-                        "w-[50px] h-[50px] rounded-full flex items-center justify-center transition-all border border-emerald-500/40 dark:border-emerald-500/60",
-                        "!shadow-[0_0_25px_rgba(16,185,129,0.5)] dark:!shadow-[0_0_30px_rgba(16,185,129,0.7)]",
-                        "bg-emerald-500/15 dark:bg-emerald-500/25",
-                        isActive
-                          ? "text-emerald-700 dark:text-emerald-300 scale-110"
-                          : "text-emerald-600 dark:text-emerald-400"
-                      )}>
-                        <item.icon size={24} strokeWidth={isActive ? 2.5 : 2} />
-                        {isActive && (
-                          <motion.div
-                            layoutId="activeNav"
-                            transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                            className="absolute -bottom-1 w-1 h-1 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]"
-                          />
-                        )}
-                      </div>
-                    )}
+                    {({ isActive }) => {
+                      const active = isActive && !isSettingsOpen;
+                      return (
+                        <div className="relative flex items-center justify-center">
+                          {active && (
+                            <motion.span
+                              layoutId="activeNavGlow"
+                              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                              aria-hidden="true"
+                              className="pointer-events-none absolute -inset-1.5 rounded-full bg-emerald-500/14 dark:bg-emerald-400/18 blur-[6px] shadow-[0_0_12px_rgba(16,185,129,0.22)] dark:shadow-[0_0_15px_rgba(16,185,129,0.3)]"
+                            />
+                          )}
+                          <div
+                            className={cn(
+                              "relative z-10 w-[48px] h-[48px] rounded-full flex items-center justify-center transition-all border",
+                              active
+                                ? "border-emerald-500/35 dark:border-emerald-400/45 bg-emerald-500/10 dark:bg-emerald-500/15 text-primary dark:text-emerald-300"
+                                : "border-slate-200/80 dark:border-white/10 bg-black/[0.03] dark:bg-white/[0.04] text-slate-600 dark:text-slate-400"
+                            )}
+                          >
+                            <item.icon size={23} strokeWidth={active ? 2.5 : 2} />
+                            {active && (
+                              <motion.div
+                                layoutId="activeNav"
+                                transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+                                className="absolute -bottom-1 w-1 h-1 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.45)]"
+                              />
+                            )}
+                          </div>
+                        </div>
+                      );
+                    }}
                   </NavLink>
                 );
               }
@@ -157,26 +186,40 @@ export default function BottomNav() {
                   key={item.path}
                   to={item.path}
                   tabIndex={isBarShown ? 0 : -1}
-                  className={({ isActive }) =>
-                    cn(
-                      "relative flex flex-col items-center gap-1 transition-all duration-300",
-                      isActive ? "text-primary dark:text-emerald-400 scale-110 active:scale-95" : "text-slate-600 active:text-black dark:text-slate-400 dark:active:text-slate-200 active:scale-95"
-                    )
-                  }
+                  className={({ isActive }) => {
+                    const active = isActive && !isSettingsOpen;
+                    return cn(
+                      "relative flex flex-col items-center gap-1 px-2 py-1 transition-all duration-300",
+                      active
+                        ? "text-primary dark:text-emerald-400 scale-105 active:scale-95"
+                        : "text-slate-600 active:text-black dark:text-slate-400 dark:active:text-slate-200 active:scale-95"
+                    );
+                  }}
                 >
-                  {({ isActive }) => (
-                    <>
-                      <item.icon size={22} strokeWidth={isActive ? 2.5 : 2} />
-                      <span className="text-xs font-black tracking-tighter">{item.label}</span>
-                      {isActive && (
-                        <motion.div
-                          layoutId="activeNav"
-                          transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                          className="absolute -bottom-1 w-1 h-1 rounded-full bg-primary dark:bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.6)]"
-                        />
-                      )}
-                    </>
-                  )}
+                  {({ isActive }) => {
+                    const active = isActive && !isSettingsOpen;
+                    return (
+                      <>
+                        {active && (
+                          <motion.span
+                            layoutId="activeNavGlow"
+                            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                            aria-hidden="true"
+                            className="pointer-events-none absolute -inset-x-1.5 -inset-y-1 rounded-full bg-emerald-500/12 dark:bg-emerald-400/15 blur-[6px] shadow-[0_0_12px_rgba(16,185,129,0.2)] dark:shadow-[0_0_15px_rgba(16,185,129,0.28)]"
+                          />
+                        )}
+                        <item.icon size={22} strokeWidth={active ? 2.5 : 2} className="relative z-10" />
+                        <span className="relative z-10 text-xs font-black tracking-tighter">{item.label}</span>
+                        {active && (
+                          <motion.div
+                            layoutId="activeNav"
+                            transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+                            className="relative z-10 w-1 h-1 -mb-1 rounded-full bg-primary dark:bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.45)]"
+                          />
+                        )}
+                      </>
+                    );
+                  }}
                 </NavLink>
               );
             })}

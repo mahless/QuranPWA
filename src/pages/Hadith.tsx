@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Search, X, Book, Quote, Info, ChevronDown, Lightbulb, CheckCircle2, Heart } from 'lucide-react';
+import { Search, X, Book, Quote, Info, ChevronDown, Lightbulb, CheckCircle2, Heart, Sparkles } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import hadithData from '../data/hadith/hadith01.json';
@@ -7,6 +7,9 @@ import { arabicIncludes, getArabicMatchScore } from '../utils/arabicUtils';
 import { filterHadithsByFavorites } from '../utils/hadithFavorites';
 import { useStore } from '../store/useStore';
 import { formatHadithContent } from '../utils/textFormatters';
+import HadithExplanationModal from '../components/HadithExplanationModal';
+
+type HadithItem = (typeof hadithData)[number];
 
 export default function Hadith() {
   const navigate = useNavigate();
@@ -18,6 +21,7 @@ export default function Hadith() {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [displayLimit, setDisplayLimit] = useState(20);
   const [showInfoModal, setShowInfoModal] = useState(false);
+  const [selectedHadith, setSelectedHadith] = useState<HadithItem | null>(null);
 
   const focusedHadithId = useMemo(() => {
     const rawId = Number(searchParams.get('id'));
@@ -278,9 +282,20 @@ export default function Hadith() {
                       {formatHadithContent(h.hadith)}
                     </p>
 
-                    <div className="flex items-center gap-2 pt-4 border-t border-slate-100 dark:border-slate-800">
-                      <Info size={14} className="text-slate-400" />
-                      <span className="text-xs text-slate-400 font-bold">{h.reference}</span>
+                    <div className="flex items-center justify-between gap-2 pt-4 border-t border-slate-100 dark:border-slate-800">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Info size={14} className="text-slate-400 shrink-0" />
+                        <span className="text-xs text-slate-400 font-bold truncate">{h.reference}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedHadith(h)}
+                        aria-label={`شرح الحديث رقم ${h.id}`}
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-full text-xs font-black active:bg-emerald-500/20 transition-colors border border-emerald-500/20 shrink-0"
+                      >
+                        <Sparkles size={12} />
+                        <span>شرح الحديث</span>
+                      </button>
                     </div>
                   </div>
                   
@@ -373,6 +388,14 @@ export default function Hadith() {
           </div>
         )}
       </AnimatePresence>
+
+      <HadithExplanationModal
+        isOpen={!!selectedHadith}
+        onClose={() => setSelectedHadith(null)}
+        book={selectedHadith?.book || ''}
+        chapter={selectedHadith?.chapter || ''}
+        explanation={selectedHadith?.explanation || ''}
+      />
     </div>
   );
 }

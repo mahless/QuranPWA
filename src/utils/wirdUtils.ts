@@ -2,6 +2,7 @@ import surahsData from '../data/surahs.json';
 import juzMapping from '../data/juz_mapping.json';
 import hizbMappingRaw from '../data/hizb_mapping.json';
 import { WirdVerse, WirdRange, WirdSettings } from '../types/wird';
+import { getLocalDateKey } from './arabicUtils';
 
 export const TOTAL_VERSES = 6236;
 
@@ -140,3 +141,62 @@ export const getStreakStation = (streak: number) => {
     isMaxLevel: currentStationIdx >= STATIONS.length - 1
   };
 };
+
+export interface WirdPortionOption {
+  label: string;
+  mode: 'juz';
+  value: 1 | 2 | 4 | 8;
+  estimatedMinutesText: string;
+  khatmahDurationText: string;
+}
+
+export const WIRD_PORTION_OPTIONS: readonly WirdPortionOption[] = [
+  {
+    label: 'ربع حزب',
+    mode: 'juz',
+    value: 1,
+    estimatedMinutesText: 'يستغرق حوالي ٥ دقائق بقراءة متوسطة',
+    khatmahDurationText: '٨ شهور للختمة كاملة',
+  },
+  {
+    label: 'نصف حزب',
+    mode: 'juz',
+    value: 2,
+    estimatedMinutesText: 'يستغرق حوالي ١٠ دقائق بقراءة متوسطة',
+    khatmahDurationText: '٤ شهور للختمة كاملة',
+  },
+  {
+    label: 'حزب',
+    mode: 'juz',
+    value: 4,
+    estimatedMinutesText: 'يستغرق حوالي ١٥ دقيقة بقراءة متوسطة',
+    khatmahDurationText: 'شهران للختمة كاملة',
+  },
+  {
+    label: 'جزء كامل',
+    mode: 'juz',
+    value: 8,
+    estimatedMinutesText: 'يستغرق حوالي ٣٠ دقيقة بقراءة متوسطة',
+    khatmahDurationText: 'شهر واحد للختمة كاملة',
+  },
+] as const;
+
+export const getWirdPortionOption = (value: number): WirdPortionOption => {
+  const matched = WIRD_PORTION_OPTIONS.find((opt) => opt.value === value);
+  if (matched) return matched;
+  // Normalize legacy value 6 ("حزب ونصف") to the nearest supported option ("حزب")
+  if (value === 6) return WIRD_PORTION_OPTIONS[2];
+  return WIRD_PORTION_OPTIONS[0];
+};
+
+export const isWirdCompletedToday = (
+  lastCompletedDate: string | null | undefined,
+  completedVerses: number = 0,
+  now: Date = new Date()
+): boolean => {
+  if (!lastCompletedDate || completedVerses <= 0) return false;
+  const completedDate = new Date(lastCompletedDate);
+  if (Number.isNaN(completedDate.getTime())) return false;
+  return getLocalDateKey(completedDate) === getLocalDateKey(now);
+};
+

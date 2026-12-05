@@ -1,16 +1,25 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { Sparkles, Trophy, Calendar, Shield, Heart } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { useWirdStore } from '../store/useWirdStore';
-import { TOTAL_VERSES, getStreakStation } from '../utils/wirdUtils';
+import { TOTAL_VERSES, getStreakStation, isWirdCompletedToday } from '../utils/wirdUtils';
 
-export default function QuranWirdCard() {
-  const { progress, settings, getEstimatedEndDate } = useWirdStore();
-  
+interface QuranWirdCardProps {
+  currentDate?: Date;
+}
+
+export default function QuranWirdCard({ currentDate }: QuranWirdCardProps) {
+  const { progress } = useWirdStore();
+
   const percentage = (progress.completedVerses / TOTAL_VERSES) * 100;
   const station = getStreakStation(progress.streak);
-  
+  const completedToday = isWirdCompletedToday(
+    progress.lastCompletedDate,
+    progress.completedVerses,
+    currentDate
+  );
+
   return (
     <Link
       to="/wird"
@@ -21,7 +30,33 @@ export default function QuranWirdCard() {
           <div className="flex items-center gap-3">
             <div>
               <h3 className="text-lg font-bold text-black dark:text-slate-100">الورد اليومي</h3>
-              <p className="text-xs text-black/60 dark:text-slate-400 font-medium">التقدم في الختمة</p>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                {completedToday ? (
+                  <>
+                    <p className="text-xs text-black/60 dark:text-slate-400 font-medium">
+                      تم قراءة الورد اليومي
+                    </p>
+                    <span
+                      className="w-4 h-4 rounded-full bg-emerald-500/15 dark:bg-emerald-500/20 border border-emerald-500/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0"
+                      aria-hidden="true"
+                    >
+                      <Check size={10} strokeWidth={3} />
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-xs text-black/60 dark:text-slate-400 font-medium">
+                      لم تقرأ وردك اليومي
+                    </p>
+                    <span
+                      className="w-4 h-4 rounded-full bg-rose-500/15 dark:bg-rose-500/20 border border-rose-500/50 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0"
+                      aria-hidden="true"
+                    >
+                      <X size={10} strokeWidth={3} />
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
           </div>
           {progress.streak > 0 && (
@@ -36,9 +71,9 @@ export default function QuranWirdCard() {
 
         <div className="flex items-center gap-4">
           <div className="flex-grow">
-            <div className="flex justify-between text-xs font-black mb-1.5 tracking-tight">
-              <span className="text-primary dark:text-emerald-400">{Math.round(percentage)}% من القرآن</span>
-              <span className="text-black/40 dark:text-slate-500">{progress.completedVerses} / {TOTAL_VERSES}</span>
+            <div className="flex justify-between gap-2 text-xs font-black mb-1.5 tracking-tight">
+              <span className="text-primary dark:text-emerald-400 whitespace-nowrap">{Math.round(percentage)}% من القرآن</span>
+              <span className="text-black/40 dark:text-slate-500 whitespace-nowrap">{progress.completedVerses} / {TOTAL_VERSES} آية</span>
             </div>
             <div className="h-1 w-full bg-slate-100 dark:bg-slate-800 rounded-full">
               <motion.div

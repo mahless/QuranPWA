@@ -5,7 +5,13 @@ import assert from 'node:assert/strict';
 import surahsData from '../data/surahs.json';
 import juzMapping from '../data/juz_mapping.json';
 import hizbMapping from '../data/hizb_mapping.json';
-import { getGlobalVerseIndex, getNextWirdRange } from './wirdUtils';
+import {
+  getGlobalVerseIndex,
+  getNextWirdRange,
+  WIRD_PORTION_OPTIONS,
+  getWirdPortionOption,
+  isWirdCompletedToday,
+} from './wirdUtils';
 
 test('juz_mapping and hizb_mapping strictly follow Medina Mushaf boundaries and embedded Rub el Hizb marks', () => {
   assert.equal(juzMapping.length, 30);
@@ -99,4 +105,39 @@ test('getNextWirdRange progresses cleanly through fixed Juz and Hizb boundaries'
   // Crossing Juz 30 Hizb 60 Q2 -> Q3 (90:1 .. 92:21 -> next starts at 93:1)
   const rangeAmma = getNextWirdRange({ surah: 89, ayah: 30 }, { mode: 'juz', value: 1, startDate: '2026-12-01' });
   assert.deepEqual(rangeAmma, { startSurah: 90, startAyah: 1, endSurah: 92, endAyah: 21 });
+
+  // Half Hizb (value: 2 = 2 quarters = 1/2 Hizb = Hizb 1 Q1+Q2 -> ends at 2:43)
+  const halfHizbRange = getNextWirdRange({ surah: 1, ayah: 0 }, { mode: 'juz', value: 2, startDate: '2026-12-01' });
+  assert.deepEqual(halfHizbRange, { startSurah: 1, startAyah: 1, endSurah: 2, endAyah: 43 });
 });
+
+test('WIRD_PORTION_OPTIONS exposes the 4 required portions and khatmah durations', () => {
+  assert.deepEqual(
+    WIRD_PORTION_OPTIONS.map((o) => ({ label: o.label, value: o.value })),
+    [
+      { label: 'ربع حزب', value: 1 },
+      { label: 'نصف حزب', value: 2 },
+      { label: 'حزب', value: 4 },
+      { label: 'جزء كامل', value: 8 },
+    ]
+  );
+
+  const halfHizb = getWirdPortionOption(2);
+  assert.equal(halfHizb.khatmahDurationText, '٤ شهور للختمة كاملة');
+
+  // Legacy value 6 normalizes cleanly to value 4 ("حزب")
+  assert.equal(getWirdPortionOption(6).value, 4);
+});
+
+test('isWirdCompletedToday returns true only when completed today with >= 1 verse read', () => {
+  const todayNoon = new Date(2026, 11, 5, 12, 0, 0);
+  const sameDayMorning = new Date(2026, 11, 5, 6, 30, 0).toISOString();
+  const yesterdayLate = new Date(2026, 11, 4, 23, 59, 0).toISOString();
+
+  assert.equal(isWirdCompletedToday(null, 0, todayNoon), false);
+  assert.equal(isWirdCompletedToday(sameDayMorning, 0, todayNoon), false);
+  assert.equal(isWirdCompletedToday(yesterdayLate, 148, todayNoon), false);
+  assert.equal(isWirdCompletedToday('invalid-date', 148, todayNoon), false);
+  assert.equal(isWirdCompletedToday(sameDayMorning, 20, todayNoon), true);
+});
+

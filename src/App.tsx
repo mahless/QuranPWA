@@ -141,6 +141,7 @@ function AppContent() {
             <Route path="/" element={<Home />} />
             <Route path="/surahs" element={<Surahs />} />
             <Route path="/surahs/:id" element={<SurahDetails />} />
+            <Route path="/juz/30" element={<Navigate to="/surahs/78?juz=30" replace />} />
             <Route path="/stories" element={<Stories />} />
             <Route path="/stories/:id" element={<StoryDetails />} />
             <Route path="/rulings" element={<Rulings />} />

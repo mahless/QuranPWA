@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, BookOpen, Sparkles, Scale, ShieldCheck } from 'lucide-react';
+import { ArrowRight, BookOpen, Sparkles, Scale, ShieldCheck, ScrollText } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 
@@ -24,7 +24,7 @@ export default function Library() {
       </div>
 
       <div className="space-y-4">
-        {/* Card: اللؤلؤ والمرجان */}
+        {/* Card: قصص القرآن */}
         <motion.div
            initial={{ opacity: 0, y: 20 }}
            animate={{ opacity: 1, y: 0 }}
@@ -32,22 +32,22 @@ export default function Library() {
            whileTap={{ scale: 0.98 }}
         >
           <Link
-            to="/library/hadith"
-            className="block glass p-3 rounded-2xl card-shadow active:border-emerald-500/30 dark:active:border-emerald-500/30 transition-all border border-transparent"
+            to="/stories"
+            className="block glass p-3 rounded-2xl card-shadow active:border-amber-500/30 dark:active:border-amber-500/30 transition-all border border-transparent"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 active:bg-emerald-500 active:text-white transition-colors flex-shrink-0 overflow-hidden">
-                  <img src="/icons/prophet_mosque_icon.png" alt="Hadith Icon" className="w-8 h-8 object-contain" />
+                <div className="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-600 dark:text-amber-400 active:bg-amber-500 active:text-white transition-colors flex-shrink-0">
+                  <ScrollText size={20} />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-lg font-black text-black dark:text-slate-100 mb-1 active:text-emerald-500 transition-colors truncate">الأحاديث النبوية</h3>
+                  <h3 className="text-lg font-black text-black dark:text-slate-100 mb-1 active:text-amber-500 transition-colors truncate">قصص القرآن</h3>
                   <p className="text-xs text-black/60 dark:text-slate-400 truncate">
-                    من "الصحيحين" (البخاري ومسلم)
+                    عبر وقصص من كتاب الله
                   </p>
                 </div>
               </div>
-              <div className="w-8 h-8 rounded-full bg-black/5 dark:bg-white/5 flex items-center justify-center text-slate-400 active:bg-emerald-500 active:text-white transition-all rotate-180 flex-shrink-0">
+              <div className="w-8 h-8 rounded-full bg-black/5 dark:bg-white/5 flex items-center justify-center text-slate-400 active:bg-amber-500 active:text-white transition-all rotate-180 flex-shrink-0">
                 <ArrowRight size={18} />
               </div>
             </div>

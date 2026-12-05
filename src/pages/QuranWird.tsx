@@ -1,26 +1,39 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { 
-  Sparkles, 
-  Trophy, 
-  Calendar, 
   ChevronRight, 
   CheckCircle2,
   RefreshCw,
-  Shield,
   Heart
 } from 'lucide-react';
 import { useWirdStore } from '../store/useWirdStore';
-import { getNextWirdRange, TOTAL_VERSES, getRangeDescription, getStreakStation, STATIONS } from '../utils/wirdUtils';
+import {
+  getNextWirdRange,
+  getStreakStation,
+  STATIONS,
+  WIRD_PORTION_OPTIONS,
+  getWirdPortionOption
+} from '../utils/wirdUtils';
 
 export default function QuranWird() {
   const navigate = useNavigate();
-  const { settings, progress, setSettings, resetKhatmah, getEstimatedEndDate } = useWirdStore();
+  const { settings, progress, setSettings, resetKhatmah } = useWirdStore();
   const [showResetModal, setShowResetModal] = useState(false);
 
-  const percentage = (progress.completedVerses / TOTAL_VERSES) * 100;
-  const todayWird = getNextWirdRange(progress.lastVerse, settings);
+  const activePortion = getWirdPortionOption(settings.value);
+  const effectiveSettings =
+    settings.mode === 'juz' && settings.value === activePortion.value
+      ? settings
+      : { ...settings, mode: 'juz' as const, value: activePortion.value };
+
+  useEffect(() => {
+    if (settings.mode !== 'juz' || settings.value !== activePortion.value) {
+      setSettings({ mode: 'juz', value: activePortion.value });
+    }
+  }, [settings.mode, settings.value, activePortion.value, setSettings]);
+
+  const todayWird = getNextWirdRange(progress.lastVerse, effectiveSettings);
   const station = getStreakStation(progress.streak);
 
 
@@ -41,22 +54,6 @@ export default function QuranWird() {
       </div>
 
       <div className="space-y-4">
-        {/* Progress Bar & Streak Section */}
-        <div className="glass p-3.5 rounded-3xl card-shadow flex flex-col justify-center gap-1.5">
-          <div className="flex justify-between text-sm font-black mb-0.5 tracking-tight">
-            <span className="text-primary dark:text-emerald-400">{Math.round(percentage)}% من القرآن</span>
-            <span className="text-slate-400 dark:text-slate-500">{progress.completedVerses} / {TOTAL_VERSES}</span>
-          </div>
-          <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full">
-            <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: `${percentage}%` }}
-              className="h-full rounded-full bg-primary dark:bg-emerald-500 shadow-[0_0_10px_rgba(20,184,166,0.8)] dark:shadow-[0_0_10px_rgba(16,185,129,0.8)]"
-              transition={{ duration: 1, ease: "easeOut" }}
-            />
-          </div>
-        </div>
-
         {/* Streak Station UI */}
         <div className="glass p-4 rounded-3xl card-shadow flex flex-col gap-3">
           <div className="flex items-center gap-3">
@@ -67,9 +64,6 @@ export default function QuranWird() {
               <h4 className="text-lg font-black text-amber-600 dark:text-amber-400 leading-none">
                 {station.name}
               </h4>
-              <p className="text-xs font-bold text-slate-500 dark:text-slate-400 leading-none">
-                 <span className="text-primary dark:text-emerald-400">{progress.streak}</span> يوم استمرار
-              </p>
               
               <div className="flex-grow" />
               
@@ -143,22 +137,17 @@ export default function QuranWird() {
           <div className="space-y-4">
             <div>
               <div className="grid grid-cols-2 gap-3">
-                {[
-                  { label: 'ربع حزب', mode: 'juz', value: 1 },
-                  { label: 'حزب', mode: 'juz', value: 4 },
-                  { label: 'حزب ونصف', mode: 'juz', value: 6 },
-                  { label: 'جزء كامل', mode: 'juz', value: 8 }
-                ].map((option) => (
+                {WIRD_PORTION_OPTIONS.map((option) => (
                   <button
-                    key={option.label}
-                    onClick={() => setSettings({ mode: option.mode as any, value: option.value })}
+                    key={option.value}
+                    onClick={() => setSettings({ mode: option.mode, value: option.value })}
                     className={`px-3 py-2.5 rounded-2xl transition-all font-black text-sm border flex items-center justify-center gap-2 ${
-                      settings.mode === option.mode && settings.value === option.value
+                      activePortion.value === option.value
                       ? 'bg-primary/20 text-primary border-primary dark:bg-emerald-500/20 dark:text-emerald-400 dark:border-emerald-500 shadow-lg shadow-primary/5' 
                       : 'bg-primary/5 text-slate-400 border-transparent dark:bg-white/5 dark:text-slate-500'
                     }`}
                   >
-                    {settings.mode === option.mode && settings.value === option.value && (
+                    {activePortion.value === option.value && (
                       <CheckCircle2 size={16} className="text-primary dark:text-emerald-400" />
                     )}
                     {option.label}
@@ -166,18 +155,15 @@ export default function QuranWird() {
                 ))}
               </div>
               
-              {/* Estimated time display */}
+              {/* Estimated time & Khatmah duration display */}
               <motion.div 
-                key={settings.value}
+                key={activePortion.value}
                 initial={{ opacity: 0, y: 5 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="mt-2 flex items-center justify-center gap-2 text-primary/60 dark:text-emerald-400/60"
+                className="mt-2.5 flex items-center justify-center gap-2 text-primary/70 dark:text-emerald-400/75"
               >
-                <span className="text-[10px] font-bold leading-none text-center">
-                  {settings.value === 1 && "يستغرق حوالي ٥ دقائق بقراءة متوسطة"}
-                  {settings.value === 4 && "يستغرق حوالي ١٥ دقيقة بقراءة متوسطة"}
-                  {settings.value === 6 && "يستغرق حوالي ٢٠ دقيقة بقراءة متوسطة"}
-                  {settings.value === 8 && "يستغرق حوالي ٣٠ دقيقة بقراءة متوسطة"}
+                <span className="text-[11px] font-bold leading-relaxed text-center">
+                  {activePortion.estimatedMinutesText} ({activePortion.khatmahDurationText})
                 </span>
               </motion.div>
             </div>

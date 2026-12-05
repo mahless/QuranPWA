@@ -22,6 +22,7 @@ import { useWirdStore } from '../store/useWirdStore';
 import { formatPeaceBeUponHim } from '../utils/textFormatters';
 import VerseExplanationModal from '../components/VerseExplanationModal';
 import { resolveVerseSurahName, formatJuzLabel, isAyahInVerseRanges } from '../utils/arabicUtils';
+import { isJuz30FullPage, resolveSurahRange, JUZ_30_NUMBER, JUZ_30_START_SURAH } from '../utils/quranRangeUtils';
 
 export default function SurahDetails() {
   const { id } = useParams();
@@ -30,6 +31,7 @@ export default function SurahDetails() {
   const { fontSize, setFontSize, setLastReadSurah, addBookmark, removeBookmark, bookmarks } = useStore();
   
   const queryParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const juzParam = queryParams.get('juz');
   const startAyahParam = queryParams.get('startAyah');
   const endSurahParam = queryParams.get('endSurah');
   const endAyahParam = queryParams.get('endAyah');
@@ -37,6 +39,11 @@ export default function SurahDetails() {
   const targetVerse = queryParams.get('v');
   const isWird = queryParams.get('wird') === 'true';
   const { markAsRead } = useWirdStore();
+  const isMarkingWirdRef = useRef(false);
+
+  useEffect(() => {
+    isMarkingWirdRef.current = false;
+  }, [location.search]);
 
   const [selectedTafsirVerse, setSelectedTafsirVerse] = useState<VerseWithSurah | null>(null);
   const [tafsirData, setTafsirData] = useState<Record<string, string[]>>({});
@@ -76,9 +83,16 @@ export default function SurahDetails() {
   const [hasInitialScrolled, setHasInitialScrolled] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const [activeVerse, setActiveVerse] = useState<{surahId: number, number: number} | null>(null);
+  const activeVerseRef = useRef<{surahId: number, number: number} | null>(null);
+  activeVerseRef.current = activeVerse;
   
   const surahMetadata = (surahsData as any[]).find(s => 
     s.number === Number(id) || s.name === id
+  );
+
+  const isJuz30Page = useMemo(
+    () => isJuz30FullPage(surahMetadata?.number, juzParam, endSurahParam, isWird),
+    [surahMetadata?.number, juzParam, endSurahParam, isWird]
   );
 
   const headerSurahMetadata = activeVerse 
@@ -87,6 +101,7 @@ export default function SurahDetails() {
 
 
   const currentJuz = useMemo(() => {
+    if (isJuz30Page) return JUZ_30_NUMBER;
     if (!surahMetadata || verses.length === 0) return null;
     const refVerse = activeVerse || (verses as any)[0];
     
@@ -98,7 +113,7 @@ export default function SurahDetails() {
     });
     
     return juz ? juz.juz : null;
-  }, [surahMetadata, verses, activeVerse]);
+  }, [isJuz30Page, surahMetadata, verses, activeVerse]);
   
   // Auto Scroll States
   const [isAutoScrolling, setIsAutoScrolling] = useState(false);
@@ -120,7 +135,8 @@ export default function SurahDetails() {
 
   useEffect(() => {
     setHasInitialScrolled(false);
-  }, [id]);
+    setActiveVerse(null);
+  }, [id, location.search]);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -136,11 +152,11 @@ export default function SurahDetails() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, [lastScrollY]);
 
-  // Track active verse for dynamic Juz update
+  // Track active verse for dynamic Surah / Juz update
   useEffect(() => {
     const handleScrollForJuz = () => {
       const x = window.innerWidth / 2;
-      const y = window.innerHeight / 2; // Point accurately representing the middle of the screen
+      const y = window.innerHeight / 2;
       const element = document.elementFromPoint(x, y);
       
       if (element) {
@@ -151,17 +167,18 @@ export default function SurahDetails() {
         
         if (current) {
           const idStr = current.id;
+          const prevActive = activeVerseRef.current;
           if (idStr.startsWith('verse-')) {
             const parts = idStr.split('-');
             const sId = parseInt(parts[1].substring(1));
             const vNum = parseInt(parts[2].substring(1));
             
-            if (!activeVerse || activeVerse.surahId !== sId || activeVerse.number !== vNum) {
+            if (!prevActive || prevActive.surahId !== sId || prevActive.number !== vNum) {
               setActiveVerse({ surahId: sId, number: vNum });
             }
           } else if (idStr.startsWith('surah-header-')) {
             const sId = parseInt(idStr.replace('surah-header-', ''));
-            if (!activeVerse || activeVerse.surahId !== sId) {
+            if (!prevActive || prevActive.surahId !== sId) {
               setActiveVerse({ surahId: sId, number: 1 });
             }
           }
@@ -170,10 +187,10 @@ export default function SurahDetails() {
     };
 
     window.addEventListener('scroll', handleScrollForJuz, { passive: true });
-    handleScrollForJuz(); // Initial check
+    handleScrollForJuz();
     
     return () => window.removeEventListener('scroll', handleScrollForJuz);
-  }, [verses, activeVerse]);
+  }, [verses]);
 
   // Auto Scroll Logic
   useEffect(() => {
@@ -339,43 +356,56 @@ export default function SurahDetails() {
   }, [verseRange]);
 
   useEffect(() => {
-    if (surahMetadata) {
-      setLastReadSurah(surahMetadata.number);
-      window.scrollTo(0, 0);
-      
-      const loadVerses = async () => {
-        try {
-          setLoading(true);
-          const startSurah = surahMetadata.number;
-          const endSurah = endSurahParam ? parseInt(endSurahParam) : startSurah;
-          
-          let allVerses: VerseWithSurah[] = [];
-          
-          // Load all surahs in the range
-          for (let sId = startSurah; sId <= endSurah; sId++) {
+    if (!surahMetadata) return;
+    let cancelled = false;
+    setLastReadSurah(surahMetadata.number);
+    window.scrollTo(0, 0);
+
+    const loadVerses = async () => {
+      try {
+        setLoading(true);
+        const { startSurah, endSurah } = resolveSurahRange(
+          surahMetadata.number,
+          endSurahParam,
+          isJuz30Page
+        );
+
+        const surahIds = Array.from(
+          { length: Math.max(0, endSurah - startSurah + 1) },
+          (_, i) => startSurah + i
+        );
+
+        const loadedChunks = await Promise.all(
+          surahIds.map(async (sId) => {
             const response = await import(`../data/quran/surah_${sId}.json`);
             const data = response.default;
-            
-            const surahVerses: VerseWithSurah[] = Object.entries(data.verse).map(([key, text]) => ({
-              number: parseInt(key.replace('verse_', '')),
-              text: text as string,
-              surahId: sId
-            })).sort((a, b) => a.number - b.number);
-            
-            allVerses = [...allVerses, ...surahVerses];
-          }
-          
-          setVerses(allVerses as any);
-        } catch (error) {
-          console.error('Error loading surah verses:', error);
-        } finally {
+            return Object.entries(data.verse)
+              .map(([key, text]) => ({
+                number: parseInt(key.replace('verse_', ''), 10),
+                text: text as string,
+                surahId: sId
+              }))
+              .sort((a, b) => a.number - b.number);
+          })
+        );
+
+        if (!cancelled) {
+          setVerses(loadedChunks.flat());
+        }
+      } catch (error) {
+        console.error('Error loading surah verses:', error);
+      } finally {
+        if (!cancelled) {
           setLoading(false);
         }
-      };
-      
-      loadVerses();
-    }
-  }, [id, surahMetadata, endSurahParam, setLastReadSurah]);
+      }
+    };
+
+    void loadVerses();
+    return () => {
+      cancelled = true;
+    };
+  }, [id, surahMetadata, endSurahParam, isJuz30Page, setLastReadSurah]);
 
   // Scroll to target verse when loading finished
   useEffect(() => {
@@ -424,6 +454,28 @@ export default function SurahDetails() {
   }, [verses, isFocusMode, verseRange, startAyahParam, endSurahParam, endAyahParam, id, localSearchQuery]);
 
 
+  const renderedVerses = useMemo(() => {
+    return displayedVerses.filter((v) => {
+      if (v.number === 0) return false;
+      if (v.surahId === 1 && v.number === 1 && !isFocusMode && !startAyahParam) return false;
+      return true;
+    });
+  }, [displayedVerses, isFocusMode, startAyahParam]);
+
+  if (!surahMetadata || !headerSurahMetadata) {
+    return (
+      <div className="pb-20 pt-28 px-4 max-w-2xl mx-auto text-center">
+        <p className="text-slate-500 dark:text-slate-400 font-bold mb-4">السورة غير موجودة</p>
+        <Link
+          to="/surahs"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-primary text-white font-bold text-sm"
+        >
+          العودة إلى قائمة السور
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <div className={`${isWird ? 'pb-32' : 'pb-20'} pt-28 px-2 max-w-2xl mx-auto`}>
       <AnimatePresence>
@@ -441,6 +493,7 @@ export default function SurahDetails() {
                   onClick={() => navigate(-1)}
                   className="group relative w-10 h-10 flex items-center justify-center transition-all active:scale-90 shrink-0"
                   title="الرجوع"
+                  aria-label="الرجوع"
                 >
                   <div className="absolute inset-1 bg-primary/10 dark:bg-emerald-500/10 rounded-full blur-sm opacity-0 group-hover:opacity-100 transition-opacity" />
                   <AyahNumber 
@@ -469,6 +522,11 @@ export default function SurahDetails() {
                       </>
                     ) : isFocusMode ? (
                       `الآيات المحددة (${verseRange})`
+                    ) : isJuz30Page ? (
+                      <>
+                        <span className="text-sm quran-name">{formatJuzLabel(JUZ_30_NUMBER)}</span>
+                        <span className="text-[11px] opacity-75">• صفحة متصلة</span>
+                      </>
                     ) : (
                       <span className="text-sm quran-name">{formatJuzLabel(currentJuz)}</span>
                     )}
@@ -523,7 +581,7 @@ export default function SurahDetails() {
               </div>
               <input
                 type="text"
-                placeholder="ابحث في هذه السورة..."
+                placeholder={isJuz30Page ? "ابحث في الجزء الثلاثين..." : "ابحث في هذه السورة..."}
                 value={localSearchQuery}
                 onChange={(e) => setLocalSearchQuery(e.target.value)}
                 className="w-full glass py-5 pr-12 pl-12 rounded-3xl card-shadow focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all text-lg dark:text-slate-100 dark:focus:bg-slate-800/80"
@@ -554,7 +612,7 @@ export default function SurahDetails() {
       </AnimatePresence>
 
 
-      {!loading && !isFocusMode && !isWird && relatedStories.length > 0 && (
+      {!loading && !isFocusMode && !isWird && !isJuz30Page && relatedStories.length > 0 && (
         <motion.div 
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -609,31 +667,52 @@ export default function SurahDetails() {
                 if (!juz) return null;
                 const bookmarked = isJuzBookmarked(juz.juz);
                 return (
-                  <div className="w-full flex items-center justify-center mb-2">
-                    <div className="h-[1px] bg-amber-500/20 flex-grow"></div>
-                    <button 
-                      onClick={() => toggleJuzBookmark(juz.juz, 1)}
-                      className={`mx-6 px-4 py-2 rounded-full border-2 transition-all font-black text-lg tracking-widest flex items-center gap-3 ${
-                        bookmarked 
-                          ? 'border-amber-500 bg-amber-500 text-white shadow-md' 
-                          : 'border-amber-500/30 bg-amber-50/50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 active:bg-amber-100 dark:active:bg-amber-900/40'
-                      }`}
-                      title={bookmarked ? "إزالة العلامة المرجعية للجزء" : "حفظ الجزء كعلامة مرجعية"}
-                    >
-                      <span className="opacity-30 text-base">۞</span>
-                      <span className="text-xl tracking-normal quran-name">
-                        {formatJuzLabel(juz.juz)}
-                      </span>
-                      {bookmarked ? <BookmarkCheck size={16} /> : <Bookmark size={16} />}
-                      <span className="opacity-30 text-base">۞</span>
-                    </button>
-                    <div className="h-[1px] bg-amber-500/20 flex-grow"></div>
+                  <div className="mb-3">
+                    <div className="w-full flex items-center justify-center mb-2">
+                      <div className="h-[1px] bg-amber-500/20 flex-grow"></div>
+                      <button 
+                        onClick={() => toggleJuzBookmark(juz.juz, 1)}
+                        className={`mx-6 px-4 py-2 rounded-full border-2 transition-all font-black text-lg tracking-widest flex items-center gap-3 ${
+                          bookmarked 
+                            ? 'border-amber-500 bg-amber-500 text-white shadow-md' 
+                            : 'border-amber-500/30 bg-amber-50/50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 active:bg-amber-100 dark:active:bg-amber-900/40'
+                        }`}
+                        title={bookmarked ? "إزالة العلامة المرجعية للجزء" : "حفظ الجزء كعلامة مرجعية"}
+                      >
+                        <span className="opacity-30 text-base">۞</span>
+                        <span className="text-xl tracking-normal quran-name">
+                          {formatJuzLabel(juz.juz)}
+                        </span>
+                        {bookmarked ? <BookmarkCheck size={16} /> : <Bookmark size={16} />}
+                        <span className="opacity-30 text-base">۞</span>
+                      </button>
+                      <div className="h-[1px] bg-amber-500/20 flex-grow"></div>
+                    </div>
+                    {surahMetadata.number === JUZ_30_START_SURAH && !isJuz30Page && !isWird && (
+                      <div className="flex justify-center mt-1 mb-2" style={{ fontFamily: 'var(--font-cairo)' }}>
+                        <Link
+                          to={`/surahs/${JUZ_30_START_SURAH}?juz=${JUZ_30_NUMBER}`}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-primary/10 dark:bg-emerald-500/15 text-primary dark:text-emerald-400 border border-primary/20 dark:border-emerald-500/25 active:scale-95 transition-all"
+                        >
+                          قراءة الجزء الثلاثون متصلًا (النبأ - الناس)
+                        </Link>
+                      </div>
+                    )}
                   </div>
                 );
               })()}
 
+              {/* Surah 78 header when reading Juz 30 as one continuous page */}
+              {isJuz30Page && !isFocusMode && !startAyahParam && localSearchQuery.length <= 1 && (
+                <div id={`surah-header-${surahMetadata.number}`} className="w-full my-3 border-t border-primary/10 pt-3">
+                  <h2 className="text-2xl quran-name text-primary dark:text-emerald-400 mb-1 text-center">
+                    سورة {surahMetadata.name}
+                  </h2>
+                </div>
+              )}
+
               {/* Initial Basmala */}
-              {!isFocusMode && !startAyahParam && surahMetadata.number !== 9 && (
+              {!isFocusMode && !startAyahParam && surahMetadata.number !== 9 && localSearchQuery.length <= 1 && (
                 <div className="mb-1 border-b border-primary/10 pb-2 pt-1 flex justify-center items-center w-full overflow-visible">
                   {surahMetadata.number === 1 ? (
                     <span
@@ -659,34 +738,53 @@ export default function SurahDetails() {
                 </div>
               )}
 
-              {displayedVerses
-                .filter(v => {
-                  if (v.number === 0) return false;
-                  // Skip displaying verse 1 of Fatihah in the main list because we just displayed it as the header
-                  if (v.surahId === 1 && v.number === 1 && !isFocusMode && !startAyahParam) return false;
-                  return true;
-                })
-                .map((verse, idx) => {
-                  const filteredVerses = displayedVerses.filter(v => {
-                    if (v.number === 0) return false;
-                    return true;
-                  });
-                  const actualIdx = filteredVerses.findIndex(v => v.surahId === verse.surahId && v.number === verse.number);
-                  const prevVerse = actualIdx > 0 ? filteredVerses[actualIdx - 1] : null;
-                  const surahChanged = prevVerse && prevVerse.surahId !== verse.surahId;
+              {renderedVerses.length === 0 && localSearchQuery.length > 1 ? (
+                <p className="text-base text-slate-400 py-8" style={{ fontFamily: 'var(--font-cairo)' }}>
+                  لم يتم العثور على آيات مطابقة لبحثك
+                </p>
+              ) : (
+                renderedVerses.map((verse, idx) => {
+                  const prevVerse = idx > 0 ? renderedVerses[idx - 1] : null;
+                  const surahChanged = Boolean(prevVerse && prevVerse.surahId !== verse.surahId);
                   const currentSurahMetadata = (surahsData as any[]).find(s => s.number === verse.surahId);
+                  const showSurahTransition = Boolean(
+                    (surahChanged || (idx === 0 && startAyahParam && verse.surahId !== surahMetadata.number)) && currentSurahMetadata
+                  );
+                  const showTransitionBasmala = Boolean(
+                    showSurahTransition &&
+                    currentSurahMetadata &&
+                    verse.number === 1 &&
+                    currentSurahMetadata.number !== 9 &&
+                    currentSurahMetadata.number !== 1 &&
+                    localSearchQuery.length <= 1
+                  );
                   
                   const juz = juzMapping.find(
-                    j => j.surah === verse.surahId && j.ayah === verse.number && (j.ayah > 1 || Boolean(surahChanged))
+                    j => j.surah === verse.surahId && j.ayah === verse.number && (j.ayah > 1 || surahChanged)
                   );
                   
                   return (
                     <React.Fragment key={`${verse.surahId}-${verse.number}`}>
-                      {(surahChanged || (actualIdx === 0 && startAyahParam && verse.surahId !== surahMetadata.number)) && currentSurahMetadata && (
-                        <div id={`surah-header-${currentSurahMetadata.number}`} className="w-full my-3 border-t border-primary/10 pt-3">
+                      {showSurahTransition && currentSurahMetadata && (
+                        <div id={`surah-header-${currentSurahMetadata.number}`} className="w-full my-5 border-t border-primary/15 pt-4">
                           <h3 className="text-2xl quran-name text-primary dark:text-emerald-400 mb-2 text-center">
                             سورة {currentSurahMetadata.name}
                           </h3>
+                          {showTransitionBasmala && (
+                            <div className="mb-1 border-b border-primary/10 pb-2 pt-1 flex justify-center items-center w-full overflow-visible">
+                              <span
+                                className="quran-text quran-text-center !text-primary dark:!text-emerald-400 drop-shadow-sm px-4 py-2 mx-auto block text-center overflow-visible"
+                                style={{ 
+                                  fontSize: 'clamp(16px, 6.6vw, 30px)',
+                                  lineHeight: 'normal',
+                                  maxWidth: '100%',
+                                  display: 'inline-block'
+                                }}
+                              >
+                                {'\uFDFD'}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       )}
 
@@ -738,19 +836,29 @@ export default function SurahDetails() {
                       {" "}
                     </React.Fragment>
                   );
-                })}
+                })
+              )}
             </div>
 
-            {/* Surah End indicator */}
-            {!isFocusMode && !startAyahParam && (
+            {/* Surah / Juz End indicator */}
+            {!isFocusMode && !startAyahParam && localSearchQuery.length <= 1 && (
               <div className="flex items-center justify-center mt-16 mb-8">
                 <div className="h-[1px] bg-primary/20 flex-grow"></div>
                 <div className="mx-4 flex flex-col items-center">
                   <AyahNumber 
-                    number={surahMetadata.number} 
+                    number={isJuz30Page ? JUZ_30_NUMBER : surahMetadata.number} 
                     size="lg"
                   />
-                  <span className="text-base quran-name text-slate-500 dark:text-slate-400 mt-1">سورة {surahMetadata.name}</span>
+                  {isJuz30Page ? (
+                    <>
+                      <span className="text-base quran-name text-slate-600 dark:text-slate-300 mt-1">نهاية الجزء الثلاثون</span>
+                      <span className="text-xs text-slate-400 dark:text-slate-500 mt-0.5" style={{ fontFamily: 'var(--font-cairo)' }}>
+                        من سورة النبأ إلى سورة الناس
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-base quran-name text-slate-500 dark:text-slate-400 mt-1">سورة {surahMetadata.name}</span>
+                  )}
                 </div>
                 <div className="h-[1px] bg-primary/20 flex-grow"></div>
               </div>
@@ -774,7 +882,15 @@ export default function SurahDetails() {
                   </Link>
                 )}
                 
-                {nextSurah && (
+                {isJuz30Page ? (
+                  <Link
+                    to="/surahs?tab=juz"
+                    className="inline-flex items-center gap-2.5 px-4 py-1.5 bg-primary/10 dark:bg-emerald-500/10 text-primary dark:text-emerald-400 rounded-full font-bold active:scale-95 transition-all group border border-primary/20 dark:border-emerald-500/20"
+                  >
+                    <span className="text-lg quran-name">قائمة الأجزاء</span>
+                    <ArrowRight className="rotate-180 opacity-70 group-active:translate-x-[-4px] transition-transform" size={20} />
+                  </Link>
+                ) : nextSurah && (
                   <Link
                     to={`/surahs/${nextSurah.number}`}
                     className="inline-flex items-center gap-2.5 px-4 py-1.5 bg-primary/10 dark:bg-emerald-500/10 text-primary dark:text-emerald-400 rounded-full font-bold active:scale-95 transition-all group border border-primary/20 dark:border-emerald-500/20"
@@ -807,8 +923,10 @@ export default function SurahDetails() {
             >
               <button
                 onClick={() => {
+                  if (isMarkingWirdRef.current) return;
                   const lastVerse = displayedVerses[displayedVerses.length - 1];
                   if (lastVerse) {
+                    isMarkingWirdRef.current = true;
                     const duration = 3 * 1000;
                     const animationEnd = Date.now() + duration;
                     const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };

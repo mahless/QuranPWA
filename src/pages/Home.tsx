@@ -16,9 +16,19 @@ import QuranWirdCard from '../components/QuranWirdCard';
 import AyahNumber from '../components/AyahNumber';
 import HadithExplanationModal from '../components/HadithExplanationModal';
 
-const categories = [
+interface HomeCategory {
+  id: string;
+  title: string;
+  image?: string;
+  icon?: React.ComponentType<{ size?: number }>;
+  color: string;
+  darkColor: string;
+  path: string;
+}
+
+const categories: HomeCategory[] = [
   { id: 'surahs', title: 'القرآن', image: '/images/quran_rehal.png', color: 'bg-emerald-500', darkColor: 'dark:bg-emerald-500/20 dark:text-emerald-400', path: '/surahs' },
-  { id: 'stories', title: 'القصص', icon: ScrollText, color: 'bg-amber-500', darkColor: 'dark:bg-amber-500/20 dark:text-amber-400', path: '/stories' },
+  { id: 'hadith', title: 'السُنَّة', image: '/icons/prophet_mosque_icon.png', color: 'bg-emerald-500', darkColor: 'dark:bg-emerald-500/20 dark:text-emerald-400', path: '/library/hadith' },
 ];
 
 export default function Home() {
@@ -256,7 +266,7 @@ export default function Home() {
           </div>
         </div>
 
-        <QuranWirdCard />
+        <QuranWirdCard currentDate={currentDate} />
 
         <div className="grid grid-cols-2 gap-4">
           {categories.map((cat, index) => (
@@ -270,7 +280,7 @@ export default function Home() {
                 to={cat.path}
                 className="block glass p-3 rounded-2xl card-shadow active:bg-white dark:active:bg-slate-800/50 transition-all relative overflow-hidden"
               >
-                <div className="flex items-center gap-0.5 relative z-10">
+                <div className="flex items-center gap-1.5 relative z-10">
                   <div className={`w-9 h-9 flex items-center justify-center ${cat.image ? '' : cat.darkColor.replace('dark:bg-emerald-500/20', '').replace('dark:bg-amber-500/20', '')} active:scale-110 transition-transform shrink-0`}>
                     {cat.image ? (
                       <img src={cat.image} alt={cat.title} className="w-full h-full object-contain" />

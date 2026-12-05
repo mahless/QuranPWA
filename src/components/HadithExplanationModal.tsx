@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Lightbulb } from 'lucide-react';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { useScrollLock } from '../hooks/useScrollLock';
-import { formatStoryContent } from '../utils/textFormatters';
+import { formatStoryContent, formatHadithContent } from '../utils/textFormatters';
 
 interface HadithExplanationModalProps {
   isOpen: boolean;
@@ -56,9 +56,11 @@ export default function HadithExplanationModal({
                 </div>
               </div>
               <button
+                type="button"
                 onClick={onClose}
                 className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 active:bg-slate-200 dark:active:bg-slate-700 transition-colors"
                 title="إغلاق"
+                aria-label="إغلاق"
               >
                 <X size={20} />
               </button>
@@ -68,6 +70,11 @@ export default function HadithExplanationModal({
             <div className="flex-grow overflow-y-auto px-7 py-4 space-y-6 custom-scrollbar no-scrollbar">
               {/* Explanation Text */}
               <div className="space-y-4">
+                {chapter && (
+                  <p className="text-sm font-black text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 px-4 py-2.5 rounded-2xl border border-emerald-500/15 leading-relaxed">
+                    {formatHadithContent(chapter, { inheritFontSize: false, compact: true })}
+                  </p>
+                )}
                 <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 mb-2">
                   <Lightbulb size={20} />
                   <span className="font-black text-sm uppercase tracking-widest">شرح مبسط</span>

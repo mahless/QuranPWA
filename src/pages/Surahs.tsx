@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search as SearchIcon, Filter, LayoutGrid, Layers } from 'lucide-react';
 import SurahCard from '../components/SurahCard';
@@ -7,13 +7,24 @@ import juzMapping from '../data/juz_mapping.json';
 import { Surah } from '../types/quran';
 import { useStore } from '../store/useStore';
 import { normalizeArabic, formatJuzLabel } from '../utils/arabicUtils';
+import { getJuzRoute } from '../utils/quranRangeUtils';
 import AyahNumber from '../components/AyahNumber';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 export default function Surahs() {
+  const [searchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeTab, setActiveTab] = useState<'surah' | 'juz'>('surah');
+  const [activeTab, setActiveTab] = useState<'surah' | 'juz'>(() =>
+    searchParams.get('tab') === 'juz' ? 'juz' : 'surah'
+  );
   const { theme } = useStore();
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    if (tabParam === 'juz' || tabParam === 'surah') {
+      setActiveTab(tabParam);
+    }
+  }, [searchParams]);
   
   const normalizedQuery = normalizeArabic(searchQuery);
   const filteredSurahs = (surahsData as Surah[]).filter(surah => {
@@ -105,6 +116,7 @@ export default function Surahs() {
           >
             {juzMapping.map((juz, index) => {
               const startSurah = (surahsData as any[]).find(s => s.number === juz.surah);
+              const isJuz30 = juz.juz === 30;
               return (
                 <motion.div
                   key={juz.juz}
@@ -113,7 +125,7 @@ export default function Surahs() {
                   transition={{ delay: index * 0.02 }}
                 >
                   <Link
-                    to={`/surahs/${juz.surah}?v=${juz.ayah}`}
+                    to={getJuzRoute(juz)}
                     className="block glass p-2 rounded-2xl card-shadow active:scale-[0.98] transition-all border border-transparent active:border-primary/20"
                   >
                     <div className="flex items-center justify-between">
@@ -123,9 +135,15 @@ export default function Surahs() {
                           <h3 className="text-2xl quran-name text-black dark:text-slate-100 flex items-center gap-2">
                             {formatJuzLabel(juz.juz)}
                           </h3>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                            بدايةً من <span className="text-sm quran-name text-black/75 dark:text-slate-300">سورة {startSurah?.name || ''}</span> (آية {juz.ayah})
-                          </p>
+                          {isJuz30 ? (
+                            <p className="text-xs text-primary dark:text-emerald-400 font-bold mt-0.5">
+                              صفحة واحدة متصلة • من <span className="text-sm quran-name">سورة النبأ</span> إلى <span className="text-sm quran-name">الناس</span>
+                            </p>
+                          ) : (
+                            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+                              بدايةً من <span className="text-sm quran-name text-black/75 dark:text-slate-300">سورة {startSurah?.name || ''}</span> (آية {juz.ayah})
+                            </p>
+                          )}
                         </div>
                       </div>
                       <div className="w-8 h-8 rounded-full bg-primary/5 dark:bg-emerald-500/5 flex items-center justify-center text-primary dark:text-emerald-400">
