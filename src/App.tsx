@@ -44,6 +44,64 @@ const PageTransition = ({ children, location }: { children: React.ReactNode; loc
 
 import { notificationService } from './services/NotificationService';
 
+class RouteErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error) {
+    const msg = error?.message || '';
+    const isChunkOrHookMismatch =
+      msg.includes('Failed to fetch dynamically imported module') ||
+      msg.includes('Importing a module script failed') ||
+      msg.includes("reading 'useContext'") ||
+      msg.includes("reading 'useState'") ||
+      msg.includes("reading 'useCallback'") ||
+      msg.includes('Invalid hook call');
+
+    if (isChunkOrHookMismatch && typeof window !== 'undefined') {
+      try {
+        const lastReload = Number(sessionStorage.getItem('route_recovery_ts') || '0');
+        if (Date.now() - lastReload > 5000) {
+          sessionStorage.setItem('route_recovery_ts', String(Date.now()));
+          window.location.reload();
+          return;
+        }
+      } catch {
+        // Ignore sessionStorage restrictions
+      }
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex flex-col items-center justify-center min-h-[70vh] px-6 text-center gap-4">
+          <p className="text-base font-bold text-slate-700 dark:text-slate-200">
+            حدث تحديث للتطبيق، يرجى إعادة تحميل الصفحة
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-bold"
+          >
+            إعادة التحميل
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function AppContent() {
   const { theme, uiFontSize, resetModalCount } = useStore();
   const [isDark, setIsDark] = useState(false);
@@ -131,36 +189,38 @@ function AppContent() {
       {/* Background atmospheric glow for dark mode */}
       <div className="fixed inset-0 pointer-events-none opacity-0 dark:opacity-100 transition-opacity duration-1000 atmosphere-gradient" />
 
-      <Suspense fallback={
-        <div className="flex items-center justify-center h-screen">
-          <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-        </div>
-      }>
-        <PageTransition location={location}>
-          <Routes location={location}>
-            <Route path="/" element={<Home />} />
-            <Route path="/surahs" element={<Surahs />} />
-            <Route path="/surahs/:id" element={<SurahDetails />} />
-            <Route path="/juz/30" element={<Navigate to="/surahs/78?juz=30" replace />} />
-            <Route path="/stories" element={<Stories />} />
-            <Route path="/stories/:id" element={<StoryDetails />} />
-            <Route path="/rulings" element={<Rulings />} />
-            <Route path="/search" element={<Search />} />
-            <Route path="/wird" element={<QuranWird />} />
-            <Route path="/library" element={<Library />} />
-            <Route path="/library/static-tafsirs" element={<StaticTafsirs />} />
-            <Route path="/library/prophet-muhammad" element={<ProphetMuhammad />} />
-            <Route path="/library/azkar/:category" element={<Azkar />} />
-            <Route path="/library/best-dhikr" element={<BestDhikr />} />
-            <Route path="/library/ruqyah" element={<Ruqyah />} />
-            <Route path="/bookmarks" element={<Bookmarks />} />
-            <Route path="/verse-search" element={<VerseSearch />} />
-            <Route path="/library/hadith" element={<Hadith />} />
-            <Route path="/heart-message" element={<HeartMessagePage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </PageTransition>
-      </Suspense>
+      <RouteErrorBoundary>
+        <Suspense fallback={
+          <div className="flex items-center justify-center h-screen">
+            <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+          </div>
+        }>
+          <PageTransition location={location}>
+            <Routes location={location}>
+              <Route path="/" element={<Home />} />
+              <Route path="/surahs" element={<Surahs />} />
+              <Route path="/surahs/:id" element={<SurahDetails />} />
+              <Route path="/juz/30" element={<Navigate to="/surahs/78?juz=30" replace />} />
+              <Route path="/stories" element={<Stories />} />
+              <Route path="/stories/:id" element={<StoryDetails />} />
+              <Route path="/rulings" element={<Rulings />} />
+              <Route path="/search" element={<Search />} />
+              <Route path="/wird" element={<QuranWird />} />
+              <Route path="/library" element={<Library />} />
+              <Route path="/library/static-tafsirs" element={<StaticTafsirs />} />
+              <Route path="/library/prophet-muhammad" element={<ProphetMuhammad />} />
+              <Route path="/library/azkar/:category" element={<Azkar />} />
+              <Route path="/library/best-dhikr" element={<BestDhikr />} />
+              <Route path="/library/ruqyah" element={<Ruqyah />} />
+              <Route path="/bookmarks" element={<Bookmarks />} />
+              <Route path="/verse-search" element={<VerseSearch />} />
+              <Route path="/library/hadith" element={<Hadith />} />
+              <Route path="/heart-message" element={<HeartMessagePage />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </PageTransition>
+        </Suspense>
+      </RouteErrorBoundary>
       <OfflineIndicator />
       <BottomNav />
 

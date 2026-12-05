@@ -110,7 +110,7 @@ const TEST_PAYLOAD = JSON.stringify({
 
 async function startServer() {
   const vapidKeys = loadOrCreateVapidKeys();
-  const vapidSubject = process.env.VAPID_SUBJECT?.trim() || 'mailto:notifications@dalel-alquran.local';
+  const vapidSubject = process.env.VAPID_SUBJECT?.trim() || 'mailto:notifications@dalel-alquran.app';
 
   webpush.setVapidDetails(vapidSubject, vapidKeys.publicKey, vapidKeys.privateKey);
 
@@ -203,6 +203,14 @@ async function startServer() {
       }
       res.status(502).json({ error: 'Failed to deliver push notification' });
     }
+  });
+
+  app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (req.path.startsWith('/api/') && err instanceof SyntaxError) {
+      res.status(400).json({ error: 'Invalid JSON request body' });
+      return;
+    }
+    next(err);
   });
 
   let isDispatching = false;

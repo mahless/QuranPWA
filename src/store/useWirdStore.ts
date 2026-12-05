@@ -1,7 +1,32 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
-import { WirdSettings, WirdProgress, WirdVerse, WirdMode } from '../types/wird';
+import { persist, createJSONStorage, StateStorage } from 'zustand/middleware';
+import { WirdSettings, WirdProgress, WirdVerse } from '../types/wird';
 import { getGlobalVerseIndex, TOTAL_VERSES, getVerseFromGlobalIndex } from '../utils/wirdUtils';
+
+const safeWirdStorage: StateStorage = {
+  getItem: (name: string): string | null => {
+    if (typeof window === 'undefined') return null;
+    try {
+      return window.localStorage.getItem(name);
+    } catch {
+      return null;
+    }
+  },
+  setItem: (name: string, value: string): void => {
+    try {
+      window.localStorage.setItem(name, value);
+    } catch {
+      // Ignore storage quota / private mode failures
+    }
+  },
+  removeItem: (name: string): void => {
+    try {
+      window.localStorage.removeItem(name);
+    } catch {
+      // Ignore storage failures
+    }
+  },
+};
 
 interface WirdState {
   settings: WirdSettings;
@@ -45,7 +70,6 @@ export const useWirdStore = create<WirdState>()(
       markAsRead: (lastVerse) => {
         const state = get();
         const globalIndex = getGlobalVerseIndex(lastVerse.surah, lastVerse.ayah);
-        const today = new Date().toLocaleDateString();
         
         let newStreak = state.progress.streak;
         let newGraceChances = state.progress.graceChances ?? 1;
@@ -53,43 +77,46 @@ export const useWirdStore = create<WirdState>()(
 
         if (state.progress.lastCompletedDate) {
           const lastDate = new Date(state.progress.lastCompletedDate);
-          const todayDate = new Date();
-          
-          lastDate.setHours(0, 0, 0, 0);
-          todayDate.setHours(0, 0, 0, 0);
-          
-          const diffTime = todayDate.getTime() - lastDate.getTime();
-          const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-          
-          if (diffDays === 0) {
-            // Already read today, no change
-          } else if (diffDays === 1) {
-            newStreak += 1;
-            if (newGraceChances < 1) {
-              newGraceRecovery += 1;
-              if (newGraceRecovery >= 3) {
-                newGraceChances = 1;
+          if (!Number.isNaN(lastDate.getTime())) {
+            const todayDate = new Date();
+            lastDate.setHours(0, 0, 0, 0);
+            todayDate.setHours(0, 0, 0, 0);
+
+            const diffTime = todayDate.getTime() - lastDate.getTime();
+            const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+
+            if (diffDays <= 0) {
+              // Already read today (or clock shifted backward), keep streak
+            } else if (diffDays === 1) {
+              newStreak += 1;
+              if (newGraceChances < 1) {
+                newGraceRecovery += 1;
+                if (newGraceRecovery >= 3) {
+                  newGraceChances = 1;
+                  newGraceRecovery = 0;
+                }
+              } else {
                 newGraceRecovery = 0;
               }
-            } else {
-              newGraceRecovery = 0;
-            }
-          } else if (diffDays === 2) {
-            if (newGraceChances > 0) {
-              newGraceChances -= 1;
-              newStreak += 1;
-              newGraceRecovery = 1;
+            } else if (diffDays === 2) {
+              if (newGraceChances > 0) {
+                newGraceChances -= 1;
+                newStreak += 1;
+                newGraceRecovery = 1;
+              } else {
+                const nearestStation = Math.floor(state.progress.streak / 15) * 15;
+                newStreak = nearestStation + 1;
+                newGraceChances = 0;
+                newGraceRecovery = 1;
+              }
             } else {
               const nearestStation = Math.floor(state.progress.streak / 15) * 15;
               newStreak = nearestStation + 1;
               newGraceChances = 0;
               newGraceRecovery = 1;
             }
-          } else if (diffDays > 2) {
-            const nearestStation = Math.floor(state.progress.streak / 15) * 15;
-            newStreak = nearestStation + 1;
-            newGraceChances = 0;
-            newGraceRecovery = 1;
+          } else {
+            newStreak = Math.max(1, newStreak);
           }
         } else {
           newStreak = 1;
@@ -98,6 +125,7 @@ export const useWirdStore = create<WirdState>()(
         }
 
         const isCompleted = globalIndex >= TOTAL_VERSES;
+        const startVerse = getVerseFromGlobalIndex(Math.min(TOTAL_VERSES, state.progress.completedVerses + 1));
 
         set((state) => ({
           progress: {
@@ -112,20 +140,23 @@ export const useWirdStore = create<WirdState>()(
             history: [
               {
                 date: new Date().toISOString(),
-                startSurah: getVerseFromGlobalIndex(state.progress.completedVerses + 1).surah,
-                startAyah: getVerseFromGlobalIndex(state.progress.completedVerses + 1).ayah,
+                startSurah: startVerse.surah,
+                startAyah: startVerse.ayah,
                 endSurah: lastVerse.surah,
                 endAyah: lastVerse.ayah,
-                versesCount: globalIndex - state.progress.completedVerses
+                versesCount: Math.max(0, globalIndex - state.progress.completedVerses)
               },
               ...state.progress.history
             ]
           }
         }));
 
-        // Vibration
-        if ('vibrate' in navigator) {
-          navigator.vibrate(50);
+        try {
+          if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+            navigator.vibrate(50);
+          }
+        } catch {
+          // Ignore unsupported vibration environments
         }
       },
 
@@ -138,14 +169,13 @@ export const useWirdStore = create<WirdState>()(
 
       getEstimatedEndDate: () => {
         const state = get();
-        const remainingVerses = TOTAL_VERSES - state.progress.completedVerses;
+        const remainingVerses = Math.max(0, TOTAL_VERSES - state.progress.completedVerses);
         
         let dailyVerses: number;
         if (state.settings.mode === 'verses') {
-          dailyVerses = state.settings.value;
+          dailyVerses = Math.max(1, state.settings.value);
         } else {
-          // Approximate: 6236 / 30 * value
-          dailyVerses = (TOTAL_VERSES / 30) * state.settings.value;
+          dailyVerses = Math.max(1, (TOTAL_VERSES / 30) * state.settings.value);
         }
 
         const daysRemaining = Math.ceil(remainingVerses / dailyVerses);
@@ -165,7 +195,8 @@ export const useWirdStore = create<WirdState>()(
       })
     }),
     {
-      name: 'quran_wird_progress'
+      name: 'quran_wird_progress',
+      storage: createJSONStorage(() => safeWirdStorage),
     }
   )
 );

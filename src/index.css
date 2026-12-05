@@ -199,6 +199,93 @@
     will-change: box-shadow;
   }
 
+  @keyframes station-halo-pulse {
+    0% {
+      transform: scale(0.95);
+      opacity: 0.55;
+    }
+
+    75% {
+      transform: scale(2.35);
+      opacity: 0;
+    }
+
+    100% {
+      transform: scale(2.35);
+      opacity: 0;
+    }
+  }
+
+  @keyframes station-dot-breathe {
+    0%,
+    100% {
+      transform: scale(1);
+      opacity: 0.94;
+    }
+
+    45% {
+      transform: scale(1.16);
+      opacity: 1;
+    }
+  }
+
+  .station-halo-pulse {
+    animation: station-halo-pulse 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    will-change: transform, opacity;
+  }
+
+  .station-dot-breathe {
+    animation: station-dot-breathe 1.8s ease-in-out infinite;
+    will-change: transform, opacity;
+  }
+
+  @keyframes wird-cta-halo {
+    0% {
+      transform: scale(1);
+      opacity: 0.5;
+    }
+
+    75% {
+      transform: scale(1.16, 1.38);
+      opacity: 0;
+    }
+
+    100% {
+      transform: scale(1.16, 1.38);
+      opacity: 0;
+    }
+  }
+
+  @keyframes wird-cta-breathe {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+
+    45% {
+      transform: scale(1.025);
+    }
+  }
+
+  .wird-cta-halo {
+    animation: wird-cta-halo 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    will-change: transform, opacity;
+  }
+
+  .wird-cta-breathe {
+    animation: wird-cta-breathe 1.8s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .station-halo-pulse,
+    .station-dot-breathe,
+    .wird-cta-halo,
+    .wird-cta-breathe {
+      animation: none;
+    }
+  }
+
   .dark .text-primary {
     @apply text-emerald-400;
   }

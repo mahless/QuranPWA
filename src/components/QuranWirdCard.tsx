@@ -84,8 +84,14 @@ export default function QuranWirdCard({ currentDate }: QuranWirdCardProps) {
               />
             </div>
           </div>
-          <div className="px-5 py-2.5 bg-primary/10 dark:bg-emerald-500/10 text-primary dark:text-emerald-400 rounded-full text-xs font-black whitespace-nowrap shrink-0 active:scale-95 transition-all border border-primary/20 dark:border-emerald-500/20">
-            ابدأ الآن
+          <div className="relative shrink-0 active:scale-95 transition-transform">
+            <span
+              aria-hidden="true"
+              className="wird-cta-halo pointer-events-none absolute inset-0 rounded-full bg-primary/35 dark:bg-emerald-400/35"
+            />
+            <div className="wird-cta-breathe relative px-5 py-2.5 bg-primary/10 dark:bg-emerald-500/10 text-primary dark:text-emerald-400 rounded-full text-xs font-black whitespace-nowrap transition-colors border border-primary/20 dark:border-emerald-500/20">
+              ابدأ الآن
+            </div>
           </div>
         </div>
       </div>

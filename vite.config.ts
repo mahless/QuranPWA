@@ -73,6 +73,27 @@ export default defineConfig(() => {
       alias: {
         '@': path.resolve(__dirname, '.'),
       },
+      dedupe: ['react', 'react-dom', 'react-router-dom'],
+    },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        'react-router-dom',
+        'framer-motion',
+        'lucide-react',
+        'zustand',
+        'zustand/middleware',
+        'canvas-confetti',
+        'clsx',
+        'tailwind-merge',
+        'workbox-precaching',
+        'workbox-routing',
+        'workbox-window',
+      ],
     },
     build: {
       minify: 'terser',

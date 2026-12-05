@@ -85,14 +85,29 @@ class NotificationService {
     }
 
     try {
-      let subscription = await registration.pushManager.getSubscription();
-      if (!subscription) {
-        const keyRes = await fetch('/api/push/vapid-public-key');
-        if (!keyRes.ok) return false;
-        const { publicKey } = (await keyRes.json()) as { publicKey?: string };
-        if (!publicKey) return false;
+      const keyRes = await fetch('/api/push/vapid-public-key');
+      if (!keyRes.ok) return false;
+      const { publicKey } = (await keyRes.json()) as { publicKey?: string };
+      if (!publicKey) return false;
 
-        const keyBytes = urlBase64ToUint8Array(publicKey);
+      const keyBytes = urlBase64ToUint8Array(publicKey);
+      let subscription = await registration.pushManager.getSubscription();
+
+      if (subscription) {
+        const existingKeyBuf = subscription.options?.applicationServerKey;
+        const existingBytes = existingKeyBuf ? new Uint8Array(existingKeyBuf) : null;
+        const keysMatch =
+          existingBytes !== null &&
+          existingBytes.length === keyBytes.length &&
+          existingBytes.every((b, idx) => b === keyBytes[idx]);
+
+        if (!keysMatch) {
+          await subscription.unsubscribe().catch(() => {});
+          subscription = null;
+        }
+      }
+
+      if (!subscription) {
         subscription = await registration.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: keyBytes.buffer.slice(

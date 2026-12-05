@@ -101,14 +101,20 @@ export default function QuranWird() {
                   const isPassed = progress.streak >= s.days;
                   const isCurrent = s.days === station.days;
                   return (
-                    <div key={idx} className="relative flex justify-center z-10" title={s.name}>
-                      <div 
-                        className={`rounded-full transition-all duration-500 ${
-                          isCurrent 
-                            ? 'w-4 h-4 bg-amber-500 border-2 border-white dark:border-slate-900 scale-110 shadow-md flex items-center justify-center text-[8px]' 
-                            : isPassed 
-                              ? 'w-2.5 h-2.5 bg-amber-400 border border-amber-400' 
-                              : 'w-2 h-2 bg-slate-200 dark:bg-slate-700 border border-slate-200 dark:border-slate-700'
+                    <div key={idx} className="relative flex items-center justify-center z-10" title={s.name}>
+                      {isCurrent && (
+                        <span
+                          aria-hidden="true"
+                          className="station-halo-pulse absolute w-4 h-4 rounded-full bg-amber-400/75 dark:bg-amber-400/65 pointer-events-none"
+                        />
+                      )}
+                      <div
+                        className={`rounded-full ${
+                          isCurrent
+                            ? 'station-dot-breathe relative w-4 h-4 bg-amber-500 border-2 border-white dark:border-slate-900 shadow-[0_0_12px_rgba(245,158,11,0.55)] flex items-center justify-center text-[8px]'
+                            : isPassed
+                              ? 'transition-all duration-500 w-2.5 h-2.5 bg-amber-400 border border-amber-400'
+                              : 'transition-all duration-500 w-2 h-2 bg-slate-200 dark:bg-slate-700 border border-slate-200 dark:border-slate-700'
                         }`}
                       >
                         {isCurrent && <span className="absolute -top-4 text-xs">{s.emoji}</span>}
