@@ -41,15 +41,11 @@ interface AppState {
   bookmarks: Bookmark[];
   favoriteHadiths: number[];
   searchQuery: string;
-  notificationsEnabled: boolean;
-  notificationTime: string;
   setTheme: (theme: 'light' | 'dark' | 'auto') => void;
   setFontSize: (size: number) => void;
   setUiFontSize: (size: number) => void;
   setLastReadSurah: (surahNumber: number) => void;
   setSearchQuery: (query: string) => void;
-  setNotificationsEnabled: (enabled: boolean) => void;
-  setNotificationTime: (time: string) => void;
   addBookmark: (bookmark: Omit<Bookmark, 'id' | 'timestamp' | 'fontSize'>) => void;
   removeBookmark: (id: string) => void;
   isBookmarked: (surahId: number, verseNumber?: number, juzNumber?: number) => boolean;
@@ -67,8 +63,6 @@ interface AppState {
     lastReadSurah: number | null;
     bookmarks: Bookmark[];
     favoriteHadiths: number[];
-    notificationsEnabled: boolean;
-    notificationTime: string;
   }) => void;
 }
 
@@ -82,15 +76,11 @@ export const useStore = create<AppState>()(
       bookmarks: [],
       favoriteHadiths: [],
       searchQuery: '',
-      notificationsEnabled: true,
-      notificationTime: '20:00',
       setTheme: (theme) => set({ theme }),
       setFontSize: (size) => set({ fontSize: size }),
       setUiFontSize: (size) => set({ uiFontSize: size }),
       setLastReadSurah: (surahNumber) => set({ lastReadSurah: surahNumber }),
       setSearchQuery: (query) => set({ searchQuery: query }),
-      setNotificationsEnabled: (enabled) => set({ notificationsEnabled: enabled }),
-      setNotificationTime: (time) => set({ notificationTime: time }),
       addBookmark: (bookmark) => {
         const exists = get().bookmarks.some(
           b => b.surahId === bookmark.surahId && b.verseNumber === bookmark.verseNumber && b.juzNumber === bookmark.juzNumber
@@ -133,8 +123,6 @@ export const useStore = create<AppState>()(
         lastReadSurah: data.lastReadSurah,
         bookmarks: data.bookmarks,
         favoriteHadiths: data.favoriteHadiths,
-        notificationsEnabled: data.notificationsEnabled,
-        notificationTime: data.notificationTime,
       }),
     }),
     {

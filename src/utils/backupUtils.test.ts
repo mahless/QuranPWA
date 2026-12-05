@@ -40,7 +40,6 @@ test('createBackupPayload and parseAndValidateBackup round-trip full app, wird, 
   const storage = createMemoryStorage({
     'azkar_counts_quick_morning_2026-12-04': JSON.stringify({ 1: 1, 2: 3 }),
     last_opened_date: '2026-12-04',
-    dalel_last_notified_date: '2026-12-04',
     unrelated_key: 'keep-me',
   });
 
@@ -63,8 +62,6 @@ test('createBackupPayload and parseAndValidateBackup round-trip full app, wird, 
         },
       ],
       favoriteHadiths: [12, 45, 108],
-      notificationsEnabled: true,
-      notificationTime: '06:30',
     },
     wirdState: {
       settings: {
@@ -161,7 +158,6 @@ test('parseAndValidateBackup sanitizes malformed bookmark entries and deduplicat
   assert.equal(validated.appState.fontSize, 48);
   assert.equal(validated.appState.uiFontSize, 16);
   assert.equal(validated.appState.lastReadSurah, null);
-  assert.equal(validated.appState.notificationTime, '20:00');
   assert.equal(validated.appState.bookmarks.length, 1);
   assert.equal(validated.appState.bookmarks[0].surahName, 'البقرة');
   assert.deepEqual(validated.appState.favoriteHadiths, [5, 7]);
@@ -179,7 +175,6 @@ test('applyExtraStorage replaces stale azkar keys while preserving unrelated key
         'azkar_counts_quick_morning_2026-12-04': { 1: 1, 2: 3 },
       },
       lastOpenedDate: '2026-12-04',
-      lastNotifiedDate: '2026-12-04',
     },
     storage
   );
@@ -190,7 +185,6 @@ test('applyExtraStorage replaces stale azkar keys while preserving unrelated key
     JSON.stringify({ 1: 1, 2: 3 })
   );
   assert.equal(storage.getItem('last_opened_date'), '2026-12-04');
-  assert.equal(storage.getItem('dalel_last_notified_date'), '2026-12-04');
   assert.equal(storage.getItem('unrelated_pref'), 'stay');
 });
 
@@ -212,8 +206,6 @@ test('collectLiveBackup and applyLiveBackup synchronize Zustand stores accuratel
     lastReadSurah: null,
     bookmarks: [],
     favoriteHadiths: [],
-    notificationsEnabled: false,
-    notificationTime: '08:00',
   });
   useWirdStore.getState().resetKhatmah();
 

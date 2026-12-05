@@ -42,9 +42,11 @@ const PageTransition = ({ children, location }: { children: React.ReactNode; loc
   );
 };
 
-import { notificationService } from './services/NotificationService';
+function RouteErrorBoundary({ children }: { children: React.ReactNode }) {
+  return <RouteErrorBoundaryInner>{children}</RouteErrorBoundaryInner>;
+}
 
-class RouteErrorBoundary extends React.Component<
+class RouteErrorBoundaryInner extends React.Component<
   { children: React.ReactNode },
   { hasError: boolean }
 > {
@@ -175,7 +177,6 @@ function AppContent() {
 
   React.useEffect(() => {
     resetModalCount();
-    void notificationService.init();
   }, [resetModalCount]);
 
   return (

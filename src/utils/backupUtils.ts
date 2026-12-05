@@ -2,7 +2,6 @@ import { Bookmark, useStore } from '../store/useStore';
 import { useWirdStore } from '../store/useWirdStore';
 import { WirdProgress, WirdSettings } from '../types/wird';
 import { TOTAL_VERSES } from './wirdUtils';
-import { notificationService } from '../services/NotificationService';
 
 export const BACKUP_FILENAME = 'quran-guide-backup.json';
 export const BACKUP_APP_ID = 'dalel-alquran';
@@ -12,7 +11,6 @@ export const BACKUP_META_STORAGE_KEY = 'dalel_backup_meta';
 const AZKAR_KEY_PREFIX = 'azkar_counts_';
 const HEART_MESSAGE_DATE_KEY = 'last_opened_date';
 const LEGACY_HEART_MESSAGE_DATE_KEY = 'CapacitorStorage.last_opened_date';
-const LAST_NOTIFIED_DATE_KEY = 'dalel_last_notified_date';
 
 const IDB_NAME = 'DalelBackupDB';
 const IDB_STORE_NAME = 'handles';
@@ -25,8 +23,6 @@ export interface BackupAppState {
   lastReadSurah: number | null;
   bookmarks: Bookmark[];
   favoriteHadiths: number[];
-  notificationsEnabled: boolean;
-  notificationTime: string;
 }
 
 export interface BackupWirdState {
@@ -37,7 +33,6 @@ export interface BackupWirdState {
 export interface BackupExtraStorage {
   azkarCounts: Record<string, Record<number, number>>;
   lastOpenedDate: string | null;
-  lastNotifiedDate: string | null;
 }
 
 export interface AppBackupPayload {
@@ -168,7 +163,7 @@ const sanitizeAzkarCounts = (raw: unknown): Record<string, Record<number, number
 export function collectExtraStorage(storage?: BackupStorageLike | null): BackupExtraStorage {
   const azkarCounts: Record<string, Record<number, number>> = {};
   if (!storage) {
-    return { azkarCounts, lastOpenedDate: null, lastNotifiedDate: null };
+    return { azkarCounts, lastOpenedDate: null };
   }
 
   for (let i = 0; i < storage.length; i++) {
@@ -189,12 +184,10 @@ export function collectExtraStorage(storage?: BackupStorageLike | null): BackupE
 
   const lastOpenedDate =
     storage.getItem(HEART_MESSAGE_DATE_KEY) || storage.getItem(LEGACY_HEART_MESSAGE_DATE_KEY) || null;
-  const lastNotifiedDate = storage.getItem(LAST_NOTIFIED_DATE_KEY) || null;
 
   return {
     azkarCounts,
     lastOpenedDate,
-    lastNotifiedDate,
   };
 }
 
@@ -215,8 +208,6 @@ export function createBackupPayload(params: {
       lastReadSurah: params.appState.lastReadSurah,
       bookmarks: params.appState.bookmarks,
       favoriteHadiths: params.appState.favoriteHadiths,
-      notificationsEnabled: params.appState.notificationsEnabled,
-      notificationTime: params.appState.notificationTime,
     },
     wirdState: {
       settings: params.wirdState.settings,
@@ -225,7 +216,6 @@ export function createBackupPayload(params: {
     extraStorage: params.extraStorage ?? {
       azkarCounts: {},
       lastOpenedDate: null,
-      lastNotifiedDate: null,
     },
   };
 }
@@ -285,14 +275,6 @@ export function parseAndValidateBackup(rawJson: string): AppBackupPayload {
     : [];
 
   const favoriteHadiths = sanitizeFavoriteHadiths(rawApp.favoriteHadiths);
-
-  const notificationsEnabled =
-    typeof rawApp.notificationsEnabled === 'boolean' ? rawApp.notificationsEnabled : true;
-
-  const notificationTime =
-    typeof rawApp.notificationTime === 'string' && /^\d{2}:\d{2}$/.test(rawApp.notificationTime)
-      ? rawApp.notificationTime
-      : '20:00';
 
   const rawWirdSettings = rawWird.settings;
   const wirdMode = rawWirdSettings.mode === 'verses' || rawWirdSettings.mode === 'juz' ? rawWirdSettings.mode : 'juz';
@@ -379,8 +361,6 @@ export function parseAndValidateBackup(rawJson: string): AppBackupPayload {
       lastReadSurah,
       bookmarks,
       favoriteHadiths,
-      notificationsEnabled,
-      notificationTime,
     },
     wirdState: {
       settings: {
@@ -393,7 +373,6 @@ export function parseAndValidateBackup(rawJson: string): AppBackupPayload {
     extraStorage: {
       azkarCounts: sanitizeAzkarCounts(rawExtra.azkarCounts),
       lastOpenedDate: typeof rawExtra.lastOpenedDate === 'string' ? rawExtra.lastOpenedDate : null,
-      lastNotifiedDate: typeof rawExtra.lastNotifiedDate === 'string' ? rawExtra.lastNotifiedDate : null,
     },
   };
 }
@@ -421,12 +400,6 @@ export function applyExtraStorage(extraStorage: BackupExtraStorage, storage?: Ba
   } else {
     storage.removeItem(HEART_MESSAGE_DATE_KEY);
   }
-
-  if (extraStorage.lastNotifiedDate) {
-    storage.setItem(LAST_NOTIFIED_DATE_KEY, extraStorage.lastNotifiedDate);
-  } else {
-    storage.removeItem(LAST_NOTIFIED_DATE_KEY);
-  }
 }
 
 export function collectLiveBackup(): AppBackupPayload {
@@ -442,8 +415,6 @@ export function collectLiveBackup(): AppBackupPayload {
       lastReadSurah: appState.lastReadSurah,
       bookmarks: appState.bookmarks,
       favoriteHadiths: appState.favoriteHadiths,
-      notificationsEnabled: appState.notificationsEnabled,
-      notificationTime: appState.notificationTime,
     },
     wirdState: {
       settings: wirdState.settings,
@@ -460,7 +431,6 @@ export function applyLiveBackup(payload: AppBackupPayload): void {
     applyExtraStorage(payload.extraStorage, window.localStorage);
     window.localStorage.setItem('theme-mode', payload.appState.theme);
   }
-  void notificationService.updateSchedule(false);
 }
 
 // --- IndexedDB single-file handle persistence ---
