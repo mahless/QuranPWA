@@ -36,13 +36,13 @@ export default function Surahs() {
   return (
     <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto">
       <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
-        <header className="glass rounded-2xl px-2 py-3 flex items-center gap-4 max-w-2xl mx-auto card-shadow">
+        <header className="glass rounded-2xl px-2 py-3 flex items-center gap-3 max-w-2xl mx-auto card-shadow overflow-hidden">
           <div className="flex-shrink-0 pr-2">
             <h1 className="text-lg font-black text-black dark:text-slate-100 leading-none">سور القرآن</h1>
             <p className="text-xs text-black/60 dark:text-slate-400 font-medium mt-1">114 سورة</p>
           </div>
           
-          <div className="flex-grow relative">
+          <div className="flex-1 min-w-0 relative">
             <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-slate-400 dark:text-slate-500">
               <SearchIcon size={16} />
             </div>
@@ -88,6 +88,7 @@ export default function Surahs() {
         </div>
       </div>
 
+      <div className="overflow-x-clip">
       <AnimatePresence mode="wait">
         {activeTab === 'surah' ? (
           <motion.div 
@@ -128,25 +129,25 @@ export default function Surahs() {
                     to={getJuzRoute(juz)}
                     className="block glass p-2 rounded-2xl card-shadow active:scale-[0.98] transition-all border border-transparent active:border-primary/20"
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <AyahNumber number={juz.juz} size="md" />
-                        <div>
-                          <h3 className="text-2xl quran-name text-black dark:text-slate-100 flex items-center gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <AyahNumber number={juz.juz} size="md" className="shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-2xl quran-name text-black dark:text-slate-100 flex items-center gap-2 truncate">
                             {formatJuzLabel(juz.juz)}
                           </h3>
                           {isJuz30 ? (
-                            <p className="text-xs text-primary dark:text-emerald-400 font-bold mt-0.5">
+                            <p className="text-xs text-primary dark:text-emerald-400 font-bold mt-0.5 truncate">
                               صفحة واحدة متصلة • من <span className="text-sm quran-name">سورة النبأ</span> إلى <span className="text-sm quran-name">الناس</span>
                             </p>
                           ) : (
-                            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+                            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5 truncate">
                               بدايةً من <span className="text-sm quran-name text-black/75 dark:text-slate-300">سورة {startSurah?.name || ''}</span> (آية {juz.ayah})
                             </p>
                           )}
                         </div>
                       </div>
-                      <div className="w-8 h-8 rounded-full bg-primary/5 dark:bg-emerald-500/5 flex items-center justify-center text-primary dark:text-emerald-400">
+                      <div className="w-8 h-8 rounded-full bg-primary/5 dark:bg-emerald-500/5 flex items-center justify-center text-primary dark:text-emerald-400 shrink-0">
                         <Layers size={14} />
                       </div>
                     </div>
@@ -157,6 +158,7 @@ export default function Surahs() {
           </motion.div>
         )}
       </AnimatePresence>
+      </div>
     </div>
   );
 }

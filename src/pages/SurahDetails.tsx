@@ -487,8 +487,8 @@ export default function SurahDetails() {
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
             className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5"
           >
-            <nav className="glass rounded-2xl px-2 py-3 flex items-center justify-between max-w-2xl mx-auto card-shadow">
-              <div className="flex items-center gap-0">
+            <nav className="glass rounded-2xl px-2 py-3 flex items-center justify-between gap-2 max-w-2xl mx-auto card-shadow overflow-hidden">
+              <div className="flex items-center gap-0 min-w-0 flex-1">
                 <button
                   onClick={() => navigate(-1)}
                   className="group relative w-10 h-10 flex items-center justify-center transition-all active:scale-90 shrink-0"
@@ -503,16 +503,16 @@ export default function SurahDetails() {
                   />
                 </button>
                 
-                <div className="flex flex-col items-start pr-2">
-                  <div className="flex items-center gap-1">
+                <div className="flex flex-col items-start pr-2 min-w-0 flex-1">
+                  <div className="flex items-center gap-1 max-w-full min-w-0">
                     <h1 className="text-xl quran-name text-black dark:text-slate-100 truncate">سورة {headerSurahMetadata.name}</h1>
                     {headerSurahMetadata.revelationType === 'Meccan' ? (
-                      <KaabaIcon size={20} className="text-primary dark:text-emerald-400" />
+                      <KaabaIcon size={20} className="text-primary dark:text-emerald-400 shrink-0" />
                     ) : (
-                      <MedinaIcon size={24} className="text-primary dark:text-emerald-400" />
+                      <MedinaIcon size={24} className="text-primary dark:text-emerald-400 shrink-0" />
                     )}
                   </div>
-                  <span className="text-[11px] text-black/60 dark:text-slate-400 font-medium flex items-center gap-1">
+                  <span className="text-[11px] text-black/60 dark:text-slate-400 font-medium flex items-center gap-1 max-w-full truncate">
                     {isWird ? (
                       <>
                         <span>الورد اليومي</span>
@@ -534,7 +534,7 @@ export default function SurahDetails() {
                 </div>
               </div>
 
-              <div className="flex gap-2">
+              <div className="flex gap-2 shrink-0">
                 <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-xl p-1 gap-1">
                   <button
                     onClick={() => setIsSearchOpen(!isSearchOpen)}
@@ -573,7 +573,7 @@ export default function SurahDetails() {
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            className="mb-8 mt-4 overflow-hidden px-4 -mx-4 pb-6 pt-2"
+            className="mb-8 mt-4 overflow-hidden px-1 pb-6 pt-2"
           >
             <div className="relative">
               <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none text-slate-400 dark:text-slate-500">
@@ -653,7 +653,7 @@ export default function SurahDetails() {
           <motion.div 
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="glass px-2 py-8 rounded-3xl card-shadow mb-4 text-center"
+            className="glass px-2 py-8 rounded-3xl card-shadow mb-4 text-center overflow-x-clip"
           >
             <div 
               className="quran-text leading-[2.1] space-x-reverse"
@@ -672,7 +672,7 @@ export default function SurahDetails() {
                       <div className="h-[1px] bg-amber-500/20 flex-grow"></div>
                       <button 
                         onClick={() => toggleJuzBookmark(juz.juz, 1)}
-                        className={`mx-6 px-4 py-2 rounded-full border-2 transition-all font-black text-lg tracking-widest flex items-center gap-3 ${
+                        className={`mx-2 sm:mx-6 px-3 sm:px-4 py-2 rounded-full border-2 transition-all font-black text-base sm:text-lg tracking-normal flex items-center gap-2 sm:gap-3 max-w-full shrink-0 ${
                           bookmarked 
                             ? 'border-amber-500 bg-amber-500 text-white shadow-md' 
                             : 'border-amber-500/30 bg-amber-50/50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 active:bg-amber-100 dark:active:bg-amber-900/40'
@@ -713,20 +713,20 @@ export default function SurahDetails() {
 
               {/* Initial Basmala */}
               {!isFocusMode && !startAyahParam && surahMetadata.number !== 9 && localSearchQuery.length <= 1 && (
-                <div className="mb-1 border-b border-primary/10 pb-2 pt-1 flex justify-center items-center w-full overflow-visible">
+                <div className="mb-1 border-b border-primary/10 pb-2 pt-1 flex justify-center items-center w-full max-w-full overflow-hidden">
                   {surahMetadata.number === 1 ? (
                     <span
-                      className="quran-text quran-text-center !text-primary dark:!text-emerald-400 drop-shadow-sm leading-tight px-4 mx-auto block text-center"
-                      style={{ fontSize: `min(${fontSize}px, 12vw)`, maxWidth: '100%' }}
+                      className="quran-text quran-text-center !text-primary dark:!text-emerald-400 drop-shadow-sm leading-tight px-2 sm:px-4 mx-auto block text-center max-w-full"
+                      style={{ fontSize: `min(${fontSize}px, 11vw)`, maxWidth: '100%' }}
                     >
                       <FormattedQuranText text={verses.find(v => v.surahId === 1 && v.number === 1)?.text || ''} />
                       <span className="font-['Amiri',serif] mx-2 !text-primary dark:!text-emerald-400 opacity-90 relative inline-block drop-shadow-sm align-middle translate-y-[-2px]">{'\u06DD'}١</span>
                     </span>
                   ) : (
                     <span
-                      className="quran-text quran-text-center !text-primary dark:!text-emerald-400 drop-shadow-sm px-4 py-2 mx-auto block text-center overflow-visible"
+                      className="quran-text quran-text-center !text-primary dark:!text-emerald-400 drop-shadow-sm px-2 sm:px-4 py-2 mx-auto block text-center max-w-full overflow-hidden"
                       style={{ 
-                        fontSize: 'clamp(16px, 6.6vw, 30px)',
+                        fontSize: 'clamp(16px, 6.2vw, 30px)',
                         lineHeight: 'normal',
                         maxWidth: '100%',
                         display: 'inline-block'
@@ -771,11 +771,11 @@ export default function SurahDetails() {
                             سورة {currentSurahMetadata.name}
                           </h3>
                           {showTransitionBasmala && (
-                            <div className="mb-1 border-b border-primary/10 pb-2 pt-1 flex justify-center items-center w-full overflow-visible">
+                            <div className="mb-1 border-b border-primary/10 pb-2 pt-1 flex justify-center items-center w-full max-w-full overflow-hidden">
                               <span
-                                className="quran-text quran-text-center !text-primary dark:!text-emerald-400 drop-shadow-sm px-4 py-2 mx-auto block text-center overflow-visible"
+                                className="quran-text quran-text-center !text-primary dark:!text-emerald-400 drop-shadow-sm px-2 sm:px-4 py-2 mx-auto block text-center max-w-full overflow-hidden"
                                 style={{ 
-                                  fontSize: 'clamp(16px, 6.6vw, 30px)',
+                                  fontSize: 'clamp(16px, 6.2vw, 30px)',
                                   lineHeight: 'normal',
                                   maxWidth: '100%',
                                   display: 'inline-block'
@@ -795,7 +795,7 @@ export default function SurahDetails() {
                             <div className="h-[1px] bg-amber-500/20 flex-grow"></div>
                             <button
                               onClick={() => toggleJuzBookmark(juz.juz, verse.number, verse.surahId)}
-                              className={`mx-6 px-4 py-2 rounded-full border-2 transition-all flex items-center gap-3 font-black text-lg tracking-widest ${
+                              className={`mx-2 sm:mx-6 px-3 sm:px-4 py-2 rounded-full border-2 transition-all flex items-center gap-2 sm:gap-3 font-black text-base sm:text-lg tracking-normal max-w-full shrink-0 ${
                                 bookmarked
                                   ? 'border-amber-500 bg-amber-500 text-white shadow-md shadow-amber-500/20'
                                   : 'border-amber-500/30 bg-amber-50/50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 active:bg-amber-100 dark:active:bg-amber-900/40'
@@ -967,13 +967,13 @@ export default function SurahDetails() {
       <AnimatePresence>
         {!isFocusMode && (
           <div 
-            className="fixed bottom-16 left-0 right-0 z-[55] px-4 flex justify-center pointer-events-none"
+            className="fixed bottom-16 left-0 right-0 z-[55] px-4 flex justify-center pointer-events-none overflow-x-clip"
           >
             <motion.div 
               layout
               drag
               dragMomentum={false}
-              dragConstraints={{ top: -500, bottom: 100, left: -200, right: 200 }}
+              dragConstraints={{ top: -400, bottom: 40, left: -80, right: 80 }}
               initial={{ y: 100, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 100, opacity: 0 }}

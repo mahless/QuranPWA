@@ -7,23 +7,23 @@ export default function Library() {
   return (
     <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto min-h-screen">
       <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
-        <header className="glass rounded-2xl px-2 py-4 flex items-center gap-4 max-w-2xl mx-auto card-shadow">
+        <header className="glass rounded-2xl px-2.5 py-4 flex items-center gap-3 max-w-2xl mx-auto card-shadow overflow-hidden">
           <Link 
             to="/"
-            className="w-10 h-10 rounded-full bg-black/5 dark:bg-white/5 flex items-center justify-center text-black dark:text-white active:bg-black/10 dark:active:bg-white/10 transition-colors"
+            className="w-10 h-10 rounded-full bg-black/5 dark:bg-white/5 flex items-center justify-center text-black dark:text-white active:bg-black/10 dark:active:bg-white/10 transition-colors shrink-0"
           >
             <ArrowRight size={20} />
           </Link>
-          <div>
-            <h1 className="text-lg font-black text-black dark:text-white">المكتبة</h1>
-            <p className="text-xs text-black/60 dark:text-slate-400 font-medium">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-lg font-black text-black dark:text-white truncate">المكتبة</h1>
+            <p className="text-xs text-black/60 dark:text-slate-400 font-medium truncate">
               من أصح المصادر
             </p>
           </div>
         </header>
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-4 overflow-x-clip">
         {/* Card: قصص القرآن */}
         <motion.div
            initial={{ opacity: 0, y: 20 }}

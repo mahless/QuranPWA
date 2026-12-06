@@ -45,9 +45,9 @@ export default function Stories() {
   return (
     <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto">
       <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
-        <header className="glass rounded-2xl px-2 py-4 flex flex-col gap-4 max-w-2xl mx-auto card-shadow">
+        <header className="glass rounded-2xl px-2.5 py-4 flex flex-col gap-4 max-w-2xl mx-auto card-shadow overflow-hidden">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <button
                 type="button"
                 onClick={() => navigate(-1)}
@@ -56,12 +56,12 @@ export default function Stories() {
               >
                 <ArrowRight size={20} />
               </button>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <h1 className="text-lg font-black text-black dark:text-slate-100 truncate">قصص القرآن</h1>
                 <p className="text-xs text-black/60 dark:text-slate-400 font-medium truncate">عبر وقصص من كتاب الله</p>
               </div>
             </div>
-            <div className="flex p-1 bg-black/5 dark:bg-white/5 rounded-xl">
+            <div className="flex p-1 bg-black/5 dark:bg-white/5 rounded-xl shrink-0">
               <button
                 onClick={() => { setIsTimeline(false); resetLimit(); }}
                 className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${

@@ -37,10 +37,10 @@ export default function Search() {
   return (
     <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto">
       <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
-        <header className="glass rounded-2xl px-2 py-4 flex items-center justify-between max-w-2xl mx-auto card-shadow">
-          <div>
-            <h1 className="text-lg font-black text-black dark:text-slate-100">البحث الشامل</h1>
-            <p className="text-xs text-black/60 dark:text-slate-400 font-medium">ابحث في السور، الأحاديث، الأحكام، القصص، والأذكار</p>
+        <header className="glass rounded-2xl px-2.5 py-4 flex items-center justify-between max-w-2xl mx-auto card-shadow overflow-hidden">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-lg font-black text-black dark:text-slate-100 truncate">البحث الشامل</h1>
+            <p className="text-xs text-black/60 dark:text-slate-400 font-medium truncate">ابحث في السور، الأحاديث، الأحكام، القصص، والأذكار</p>
           </div>
         </header>
       </div>
@@ -80,17 +80,17 @@ export default function Search() {
         to="/verse-search"
         className="block mb-6 glass rounded-2xl card-shadow p-4 border border-primary/10 dark:border-emerald-500/10 active:border-primary/30 dark:active:border-emerald-500/30 transition-all group"
       >
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 dark:bg-emerald-500/10 flex items-center justify-center">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-xl bg-primary/10 dark:bg-emerald-500/10 flex items-center justify-center shrink-0">
               <BookOpen size={18} className="text-primary dark:text-emerald-400" />
             </div>
-            <div>
-              <h3 className="text-lg font-bold text-black dark:text-white">البحث في الآيات</h3>
-              <p className="text-xs text-slate-400 dark:text-slate-500">ابحث في جميع آيات القرآن الكريم</p>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-lg font-bold text-black dark:text-white truncate">البحث في الآيات</h3>
+              <p className="text-xs text-slate-400 dark:text-slate-500 truncate">ابحث في جميع آيات القرآن الكريم</p>
             </div>
           </div>
-          <div className="flex items-center gap-2 px-4 py-2 bg-primary/10 dark:bg-emerald-500/10 text-primary dark:text-emerald-400 rounded-full text-xs font-black border border-primary/20 dark:border-emerald-500/20 active:scale-95 transition-all">
+          <div className="flex items-center gap-1.5 px-3 sm:px-4 py-2 bg-primary/10 dark:bg-emerald-500/10 text-primary dark:text-emerald-400 rounded-full text-xs font-black border border-primary/20 dark:border-emerald-500/20 active:scale-95 transition-all shrink-0 whitespace-nowrap">
             <span>ابدأ البحث</span>
             <ArrowRight size={14} className="rotate-180" />
           </div>

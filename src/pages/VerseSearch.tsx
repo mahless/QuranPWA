@@ -48,17 +48,17 @@ export default function VerseSearch() {
     <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto min-h-screen">
       {/* Header */}
       <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
-        <header className="glass rounded-2xl px-2 py-4 flex items-center gap-4 max-w-2xl mx-auto card-shadow">
+        <header className="glass rounded-2xl px-2.5 py-4 flex items-center gap-3 max-w-2xl mx-auto card-shadow overflow-hidden">
           <Link 
             to="/search"
             aria-label="الرجوع إلى البحث"
-            className="w-10 h-10 rounded-full bg-black/5 dark:bg-white/5 flex items-center justify-center text-black dark:text-white active:bg-black/10 dark:active:bg-white/10 transition-colors"
+            className="w-10 h-10 rounded-full bg-black/5 dark:bg-white/5 flex items-center justify-center text-black dark:text-white active:bg-black/10 dark:active:bg-white/10 transition-colors shrink-0"
           >
             <ArrowRight size={20} />
           </Link>
-          <div>
-            <h1 className="text-lg font-black text-black dark:text-white leading-none">البحث في الآيات</h1>
-            <p className="text-xs text-black/60 dark:text-slate-400 font-medium mt-1">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-lg font-black text-black dark:text-white leading-none truncate">البحث في الآيات</h1>
+            <p className="text-xs text-black/60 dark:text-slate-400 font-medium mt-1 truncate">
               ابحث في جميع آيات القرآن الكريم
             </p>
           </div>

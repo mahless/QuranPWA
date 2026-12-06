@@ -71,6 +71,9 @@
     /* Ensure default font-size is fixed at 16px if not overwritten by JS */
     font-size: 16px;
     line-height: 1.5;
+    max-width: 100%;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
   }
 
   html.dark {
@@ -87,6 +90,9 @@
     transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
     direction: rtl;
     unicode-bidi: isolate;
+    max-width: 100%;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
     padding-top: env(safe-area-inset-top);
     padding-bottom: env(safe-area-inset-bottom);
     padding-left: env(safe-area-inset-left);
@@ -116,6 +122,8 @@
     text-rendering: optimizeLegibility;
     /* Combined required OpenType features for Madinah Mushaf V2 compatibility */
     font-feature-settings: "liga" on, "calt" on, "cv01" on, "locl" on;
+    max-width: 100%;
+    overflow-wrap: break-word;
   }
 
   .quran-text {

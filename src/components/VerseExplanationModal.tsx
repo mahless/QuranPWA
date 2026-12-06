@@ -53,26 +53,26 @@ export default function VerseExplanationModal({
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="px-6 py-3 border-b border-slate-100 dark:border-emerald-500/20 flex items-center justify-between sticky top-0 bg-white dark:bg-slate-900 z-10">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+            <div className="px-5 sm:px-6 py-3 border-b border-slate-100 dark:border-emerald-500/20 flex items-center justify-between gap-2 sticky top-0 bg-white dark:bg-slate-900 z-10">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
                   <BookOpen size={20} />
                 </div>
-                <div>
-                  <h2 className="text-xl font-black text-black dark:text-slate-100 leading-none mb-1">شرح الآية</h2>
-                  <div className="flex items-center gap-1.5 opacity-80">
-                    <span className="text-base quran-name text-emerald-600 dark:text-emerald-400">
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-xl font-black text-black dark:text-slate-100 leading-none mb-1 truncate">شرح الآية</h2>
+                  <div className="flex items-center gap-1.5 opacity-80 min-w-0">
+                    <span className="text-base quran-name text-emerald-600 dark:text-emerald-400 truncate">
                       سورة {surahName}
                     </span>
                     {ayahNumber && (
-                      <AyahNumber number={ayahNumber} size="sm" className="text-emerald-600 dark:text-emerald-400 !text-[18px]" />
+                      <AyahNumber number={ayahNumber} size="sm" className="text-emerald-600 dark:text-emerald-400 !text-[18px] shrink-0" />
                     )}
                   </div>
                 </div>
               </div>
               <button
                 onClick={onClose}
-                className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 active:bg-slate-200 dark:active:bg-slate-700 transition-colors"
+                className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 active:bg-slate-200 dark:active:bg-slate-700 transition-colors shrink-0"
                 title="إغلاق"
                 aria-label="إغلاق"
               >
@@ -81,7 +81,7 @@ export default function VerseExplanationModal({
             </div>
 
             {/* Content */}
-            <div className="flex-grow overflow-y-auto px-6 py-4 custom-scrollbar no-scrollbar text-right">
+            <div className="flex-grow overflow-y-auto overflow-x-hidden px-5 sm:px-6 py-4 custom-scrollbar no-scrollbar text-right break-words">
               <div className="space-y-6">
                 {verseText && (
                   <div className="p-4 rounded-2xl bg-emerald-500/5 dark:bg-emerald-500/10 border border-emerald-500/15 text-center">

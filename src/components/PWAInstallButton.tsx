@@ -20,15 +20,15 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
         <button
           type="button"
           onClick={() => void install()}
-          className="w-full flex items-center justify-between p-3 rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/25 transition-all active:scale-[0.98]"
+          className="w-full flex items-center justify-between gap-2 p-3 rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/25 transition-all active:scale-[0.98]"
         >
-          <div className="flex items-center gap-3 text-right">
+          <div className="flex items-center gap-3 text-right min-w-0 flex-1">
             <div className="w-10 h-10 rounded-xl bg-primary dark:bg-emerald-500 text-white flex items-center justify-center shrink-0">
               <Download size={20} />
             </div>
-            <div>
-              <p className="font-bold text-sm text-slate-900 dark:text-slate-100">تثبيت التطبيق على جهازك</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">يعمل بالكامل بدون إنترنت كتطبيق مستقل</p>
+            <div className="min-w-0">
+              <p className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">تثبيت التطبيق على جهازك</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">يعمل بالكامل بدون إنترنت كتطبيق مستقل</p>
             </div>
           </div>
           <span className="px-3 py-1.5 rounded-xl bg-primary dark:bg-emerald-500 text-white text-xs font-black shrink-0">
@@ -58,15 +58,15 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
           <button
             type="button"
             onClick={() => setShowIOSGuide(true)}
-            className="w-full flex items-center justify-between p-3 rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/25 transition-all active:scale-[0.98]"
+            className="w-full flex items-center justify-between gap-2 p-3 rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/25 transition-all active:scale-[0.98]"
           >
-            <div className="flex items-center gap-3 text-right">
+            <div className="flex items-center gap-3 text-right min-w-0 flex-1">
               <div className="w-10 h-10 rounded-xl bg-primary dark:bg-emerald-500 text-white flex items-center justify-center shrink-0">
                 <Smartphone size={20} />
               </div>
-              <div>
-                <p className="font-bold text-sm text-slate-900 dark:text-slate-100">تثبيت على آيفون / آيباد</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">أضف التطبيق إلى الشاشة الرئيسية</p>
+              <div className="min-w-0">
+                <p className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">تثبيت على آيفون / آيباد</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">أضف التطبيق إلى الشاشة الرئيسية</p>
               </div>
             </div>
             <span className="px-3 py-1.5 rounded-xl bg-primary dark:bg-emerald-500 text-white text-xs font-black shrink-0">

@@ -33,8 +33,8 @@ export default function Ruqyah() {
   return (
     <div className="pb-28 pt-28 px-4 max-w-2xl mx-auto min-h-screen">
       <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
-        <nav className="glass rounded-2xl px-2 py-4 flex items-center justify-between max-w-2xl mx-auto card-shadow">
-            <div className="flex items-center gap-0">
+        <nav className="glass rounded-2xl px-2.5 py-4 flex items-center justify-between gap-2 max-w-2xl mx-auto card-shadow overflow-hidden">
+            <div className="flex items-center gap-0 min-w-0 flex-1">
               <button
                 onClick={() => navigate(-1)}
                 className="w-10 h-10 flex items-center justify-center text-slate-600 dark:text-slate-300 active:scale-90 transition-all shrink-0"
@@ -43,9 +43,9 @@ export default function Ruqyah() {
               >
                 <ArrowRight size={20} />
               </button>
-              <div className="flex flex-col items-start pr-1">
-                <h1 className="text-lg font-black text-black dark:text-slate-100">الرقية الشرعية</h1>
-                <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-widest leading-none">تحصين وشفاء</p>
+              <div className="flex flex-col items-start pr-1 min-w-0 flex-1">
+                <h1 className="text-lg font-black text-black dark:text-slate-100 truncate max-w-full">الرقية الشرعية</h1>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold leading-none truncate max-w-full">تحصين وشفاء</p>
               </div>
             </div>
             <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
@@ -68,19 +68,19 @@ export default function Ruqyah() {
                 : 'border-transparent hover:border-emerald-500/20 dark:hover:border-emerald-500/20'
             }`}
           >
-            <div className="p-6">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-3">
-                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center shadow-inner ${
+            <div className="p-5 sm:p-6">
+              <div className="flex items-center justify-between gap-2 flex-wrap mb-4">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center shadow-inner shrink-0 ${
                     item.type === 'quran' 
                       ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' 
                       : 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
                   }`}>
                     {item.type === 'quran' ? <BookOpen size={16} /> : <Sparkles size={16} />}
                   </div>
-                  <h3 className="text-lg font-black text-black dark:text-slate-100">{formatPeaceBeUponHim(item.title)}</h3>
+                  <h3 className="text-lg font-black text-black dark:text-slate-100 min-w-0">{formatPeaceBeUponHim(item.title)}</h3>
                 </div>
-                <span className={`text-xs font-black px-2 py-1 rounded-lg uppercase tracking-wider ${
+                <span className={`text-xs font-black px-2 py-1 rounded-lg uppercase tracking-wider shrink-0 ${
                   item.type === 'quran'
                     ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
                     : 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20'

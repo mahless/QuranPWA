@@ -137,16 +137,16 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
               </button>
             </div>
 
-            <div className="px-6 py-4 pb-8 space-y-4 overflow-y-auto max-h-[75vh] custom-scrollbar">
+            <div className="px-5 sm:px-6 py-4 pb-8 space-y-4 overflow-y-auto overflow-x-hidden max-h-[75vh] custom-scrollbar">
               <PWAInstallButton variant="card" />
 
               {/* Theme Settings */}
-              <div className="flex items-center gap-4">
-                <div className="w-1/3 flex items-center gap-2 text-slate-600 dark:text-slate-300 font-bold">
-                  <Monitor size={18} />
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <div className="shrink-0 min-w-[78px] sm:min-w-[88px] flex items-center gap-1.5 sm:gap-2 text-slate-600 dark:text-slate-300 font-bold">
+                  <Monitor size={18} className="shrink-0" />
                   <h3 className="text-sm whitespace-nowrap">المظهر</h3>
                 </div>
-                <div className="w-2/3 flex p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl relative">
+                <div className="flex-1 min-w-0 flex p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl relative">
                   {[
                     { id: 'light', label: 'نهاري', icon: <Sun size={14} /> },
                     { id: 'auto', label: 'تلقائي', icon: <Monitor size={14} /> },
@@ -180,12 +180,12 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
               <hr className="border-slate-100 dark:border-emerald-500/10 my-1" />
 
               {/* Font Size Settings */}
-              <div className="flex items-center gap-4">
-                <div className="w-1/3 flex items-center gap-2 text-slate-600 dark:text-slate-300 font-bold">
-                  <Type size={18} />
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <div className="shrink-0 min-w-[78px] sm:min-w-[88px] flex items-center gap-1.5 sm:gap-2 text-slate-600 dark:text-slate-300 font-bold">
+                  <Type size={18} className="shrink-0" />
                   <h3 className="text-sm whitespace-nowrap">حجم الخط</h3>
                 </div>
-                <div className="w-2/3 flex p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl relative">
+                <div className="flex-1 min-w-0 flex p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl relative">
                   {fontSizes.map((size) => (
                     <button
                       key={size.value}

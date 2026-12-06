@@ -6,25 +6,57 @@ import ScrollToTop from './components/ScrollToTop';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { useStore } from './store/useStore';
 
+let devReloadScheduled = false;
+
+function safeLazy<T extends React.ComponentType<any>>(
+  importer: () => Promise<{ default: T }>
+): React.LazyExoticComponent<T> {
+  if (!import.meta.env.DEV) {
+    return lazy(importer);
+  }
+  return lazy(async () => {
+    if (devReloadScheduled) {
+      return new Promise<{ default: T }>(() => {});
+    }
+    const initialBootId = (window as Window & { __DEV_BOOT_ID__?: string }).__DEV_BOOT_ID__;
+    if (initialBootId) {
+      try {
+        const res = await fetch('/api/health', { cache: 'no-store' });
+        if (res.ok) {
+          const data = (await res.json()) as { devBootId?: string };
+          if (data.devBootId && data.devBootId !== initialBootId) {
+            devReloadScheduled = true;
+            window.location.reload();
+            return new Promise<{ default: T }>(() => {});
+          }
+        }
+      } catch {
+        // Offline or unreachable — proceed with normal module import
+      }
+    }
+    return importer();
+  });
+}
+
 // Lazy load pages for better performance
-const Home = lazy(() => import('./pages/Home'));
-const Surahs = lazy(() => import('./pages/Surahs'));
-const SurahDetails = lazy(() => import('./pages/SurahDetails'));
-const Stories = lazy(() => import('./pages/Stories'));
-const StoryDetails = lazy(() => import('./pages/StoryDetails'));
-const Rulings = lazy(() => import('./pages/Rulings'));
-const Search = lazy(() => import('./pages/Search'));
-const QuranWird = lazy(() => import('./pages/QuranWird'));
-const Library = lazy(() => import('./pages/Library'));
-const StaticTafsirs = lazy(() => import('./pages/StaticTafsirs'));
-const ProphetMuhammad = lazy(() => import('./pages/ProphetMuhammad'));
-const Azkar = lazy(() => import('./pages/Azkar'));
-const BestDhikr = lazy(() => import('./pages/BestDhikr'));
-const Bookmarks = lazy(() => import('./pages/Bookmarks'));
-const VerseSearch = lazy(() => import('./pages/VerseSearch'));
-const Ruqyah = lazy(() => import('./pages/Ruqyah'));
-const Hadith = React.lazy(() => import('./pages/Hadith'));
-const HeartMessagePage = lazy(() => import('./pages/HeartMessagePage'));
+const Home = safeLazy(() => import('./pages/Home'));
+const Surahs = safeLazy(() => import('./pages/Surahs'));
+const SurahDetails = safeLazy(() => import('./pages/SurahDetails'));
+const Stories = safeLazy(() => import('./pages/Stories'));
+const StoryDetails = safeLazy(() => import('./pages/StoryDetails'));
+const Rulings = safeLazy(() => import('./pages/Rulings'));
+const Search = safeLazy(() => import('./pages/Search'));
+const QuranWird = safeLazy(() => import('./pages/QuranWird'));
+const Library = safeLazy(() => import('./pages/Library'));
+const StaticTafsirs = safeLazy(() => import('./pages/StaticTafsirs'));
+const ProphetMuhammad = safeLazy(() => import('./pages/ProphetMuhammad'));
+const Azkar = safeLazy(() => import('./pages/Azkar'));
+const BestDhikr = safeLazy(() => import('./pages/BestDhikr'));
+const Bookmarks = safeLazy(() => import('./pages/Bookmarks'));
+const VerseSearch = safeLazy(() => import('./pages/VerseSearch'));
+const Ruqyah = safeLazy(() => import('./pages/Ruqyah'));
+const Hadith = safeLazy(() => import('./pages/Hadith'));
+const HeartMessagePage = safeLazy(() => import('./pages/HeartMessagePage'));
 
 const PageTransition = ({ children, location }: { children: React.ReactNode; location: any }) => {
   return (
@@ -180,7 +212,7 @@ function AppContent() {
   }, [resetModalCount]);
 
   return (
-    <div className="min-h-screen bg-[#FDFBF7] dark:bg-dark-bg transition-colors duration-500 relative overflow-hidden">
+    <div className="min-h-screen w-full max-w-full bg-[#FDFBF7] dark:bg-dark-bg transition-colors duration-500 relative overflow-x-clip">
       {/* Top safe area background (to ensure area above headers is solid) */}
       <div
         className="fixed top-0 left-0 right-0 h-[calc(2.25rem+env(safe-area-inset-top))] z-[48] pointer-events-none transition-colors duration-500"

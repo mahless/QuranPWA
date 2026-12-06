@@ -45,20 +45,20 @@ export default function HadithExplanationModal({
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="px-7 py-3 border-b border-slate-100 dark:border-emerald-500/20 flex items-center justify-between sticky top-0 bg-white dark:bg-slate-900 z-10">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+            <div className="px-5 sm:px-7 py-3 border-b border-slate-100 dark:border-emerald-500/20 flex items-center justify-between gap-2 sticky top-0 bg-white dark:bg-slate-900 z-10">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
                   <img src="/icons/prophet_mosque_icon.png" alt="Prophet Mosque" className="w-7 h-7 object-contain" />
                 </div>
-                <div>
-                  <h2 className="text-xl font-black text-black dark:text-slate-100 leading-none mb-1">شرح الحديث</h2>
-                  <p className="text-xs text-emerald-600/60 dark:text-emerald-400/60 font-bold uppercase tracking-widest">{book}</p>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-xl font-black text-black dark:text-slate-100 leading-none mb-1 truncate">شرح الحديث</h2>
+                  <p className="text-xs text-emerald-600/60 dark:text-emerald-400/60 font-bold truncate">{book}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 active:bg-slate-200 dark:active:bg-slate-700 transition-colors"
+                className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 active:bg-slate-200 dark:active:bg-slate-700 transition-colors shrink-0"
                 title="إغلاق"
                 aria-label="إغلاق"
               >
@@ -67,7 +67,7 @@ export default function HadithExplanationModal({
             </div>
 
             {/* Content */}
-            <div className="flex-grow overflow-y-auto px-7 py-4 space-y-6 custom-scrollbar no-scrollbar">
+            <div className="flex-grow overflow-y-auto overflow-x-hidden px-5 sm:px-7 py-4 space-y-6 custom-scrollbar no-scrollbar break-words">
               {/* Explanation Text */}
               <div className="space-y-4">
                 {chapter && (

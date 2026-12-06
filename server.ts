@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import path from 'node:path';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
@@ -8,13 +9,15 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
+const DEV_BOOT_ID = crypto.randomUUID();
 
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '32kb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(IS_PROD ? { ok: true } : { ok: true, devBootId: DEV_BOOT_ID });
   });
 
   app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
@@ -30,19 +33,23 @@ async function startServer() {
   if (!IS_PROD) {
     const enableHmr = process.env.ENABLE_HMR === 'true';
     const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: {
-        middlewareMode: true,
-        hmr: enableHmr ? { server: httpServer } : false,
-        ws: enableHmr ? undefined : false,
+    const devPlugins = [
+      {
+        name: 'inject-dev-boot-id',
+        transformIndexHtml(html: string) {
+          return html.replace(
+            '<head>',
+            `<head><script>window.__DEV_BOOT_ID__=${JSON.stringify(DEV_BOOT_ID)};</script>`
+          );
+        },
       },
-      plugins: enableHmr
+      ...(enableHmr
         ? []
         : [
             {
               name: 'disable-vite-client-ws',
-              enforce: 'post',
-              transform(code, id) {
+              enforce: 'post' as const,
+              transform(code: string, id: string) {
                 if (id.endsWith('/vite/dist/client/client.mjs') || id.endsWith('\\vite\\dist\\client\\client.mjs')) {
                   const startMarker = 'const transport = normalizeModuleRunnerTransport(';
                   const endMarker = 'let willUnload = false;';
@@ -59,7 +66,16 @@ async function startServer() {
                 }
               },
             },
-          ],
+          ]),
+    ];
+
+    const vite = await createViteServer({
+      server: {
+        middlewareMode: true,
+        hmr: enableHmr ? { server: httpServer } : false,
+        ws: enableHmr ? undefined : false,
+      },
+      plugins: devPlugins,
       appType: 'spa',
     });
     app.use(vite.middlewares);

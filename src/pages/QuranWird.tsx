@@ -45,22 +45,22 @@ export default function QuranWird() {
   return (
     <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto">
       <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
-        <header className="glass rounded-2xl px-2 py-4 flex items-center max-w-2xl mx-auto card-shadow">
-          <div>
-            <h1 className="text-lg font-black text-black dark:text-slate-100">الورد اليومي</h1>
-            <p className="text-xs text-black/60 dark:text-slate-400 font-medium">خطتك لختم القرآن الكريم</p>
+        <header className="glass rounded-2xl px-2.5 py-4 flex items-center max-w-2xl mx-auto card-shadow overflow-hidden">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-lg font-black text-black dark:text-slate-100 truncate">الورد اليومي</h1>
+            <p className="text-xs text-black/60 dark:text-slate-400 font-medium truncate">خطتك لختم القرآن الكريم</p>
           </div>
         </header>
       </div>
 
       <div className="space-y-4">
         {/* Streak Station UI */}
-        <div className="glass p-4 rounded-3xl card-shadow flex flex-col gap-3">
+        <div className="glass p-4 rounded-3xl card-shadow flex flex-col gap-3 overflow-hidden">
           <div className="flex items-center gap-3">
             <div className="flex items-center justify-center text-3xl shrink-0 drop-shadow-sm">
               {station.emoji}
             </div>
-            <div className="flex-1 flex items-center flex-wrap gap-2">
+            <div className="flex-1 min-w-0 flex items-center flex-wrap gap-2">
               <h4 className="text-lg font-black text-amber-600 dark:text-amber-400 leading-none">
                 {station.name}
               </h4>
@@ -82,7 +82,7 @@ export default function QuranWird() {
           </div>
 
           {!station.isMaxLevel && (
-            <div className="mt-1 w-full pt-1 px-1">
+            <div className="mt-1 w-full pt-1 px-2">
               <div className="flex justify-start text-[10px] font-black text-slate-400 mb-3">
                 <span>باقي {station.daysRemaining} يوم للمحطة القادمة</span>
               </div>

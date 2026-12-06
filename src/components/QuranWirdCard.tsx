@@ -26,8 +26,8 @@ export default function QuranWirdCard({ currentDate }: QuranWirdCardProps) {
       className="block glass border !border-primary/50 dark:!border-emerald-500/50 p-3 rounded-2xl card-shadow active:bg-white dark:active:bg-slate-800/50 transition-all relative overflow-hidden mb-6"
     >
       <div className="relative z-10">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
+          <div className="flex items-center gap-3 min-w-0">
             <div>
               <h3 className="text-lg font-bold text-black dark:text-slate-100">الورد اليومي</h3>
               <div className="flex items-center gap-1.5 mt-0.5">
@@ -69,8 +69,8 @@ export default function QuranWirdCard({ currentDate }: QuranWirdCardProps) {
           )}
         </div>
 
-        <div className="flex items-center gap-4">
-          <div className="flex-grow">
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+          <div className="flex-1 min-w-0">
             <div className="flex justify-between gap-2 text-xs font-black mb-1.5 tracking-tight">
               <span className="text-primary dark:text-emerald-400 whitespace-nowrap">{Math.round(percentage)}% من القرآن</span>
               <span className="text-black/40 dark:text-slate-500 whitespace-nowrap">{progress.completedVerses} / {TOTAL_VERSES} آية</span>

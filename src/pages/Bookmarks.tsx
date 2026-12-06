@@ -25,17 +25,17 @@ export default function Bookmarks() {
   return (
     <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto min-h-screen">
       <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
-        <header className="glass rounded-2xl px-2 py-4 flex items-center gap-4 max-w-2xl mx-auto card-shadow">
+        <header className="glass rounded-2xl px-2.5 py-4 flex items-center gap-3 max-w-2xl mx-auto card-shadow overflow-hidden">
           <Link 
             to="/"
             aria-label="العودة للرئيسية"
-            className="w-10 h-10 rounded-full bg-black/5 dark:bg-white/5 flex items-center justify-center text-black dark:text-white active:bg-black/10 dark:active:bg-white/10 transition-colors"
+            className="w-10 h-10 rounded-full bg-black/5 dark:bg-white/5 flex items-center justify-center text-black dark:text-white active:bg-black/10 dark:active:bg-white/10 transition-colors shrink-0"
           >
             <ArrowRight size={20} />
           </Link>
-          <div>
-            <h1 className="text-lg font-black text-black dark:text-white">المفضلة</h1>
-            <p className="text-xs text-black/60 dark:text-slate-400 font-medium">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-lg font-black text-black dark:text-white truncate">المفضلة</h1>
+            <p className="text-xs text-black/60 dark:text-slate-400 font-medium truncate">
               المحفوظات من القرآن والأحاديث ({totalCount})
             </p>
           </div>
@@ -94,13 +94,13 @@ export default function Bookmarks() {
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.95 }}
-                  className="glass p-4 rounded-2xl card-shadow flex items-center justify-between group bg-white/50 dark:bg-slate-800/50"
+                  className="glass p-4 rounded-2xl card-shadow flex items-center justify-between gap-2 group bg-white/50 dark:bg-slate-800/50"
                 >
                   <Link
                     to={getBookmarkRoute(bookmark)}
-                    className="flex-1 flex flex-col"
+                    className="flex-1 min-w-0 flex flex-col"
                   >
-                    <h3 className="text-xl quran-name text-slate-800 dark:text-slate-200 mb-1 leading-tight flex items-center gap-2">
+                    <h3 className="text-xl quran-name text-slate-800 dark:text-slate-200 mb-1 leading-tight flex items-center flex-wrap gap-2">
                       سورة {bookmark.surahName}
                       {bookmark.juzNumber && (
                         <span className="text-sm quran-name bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 px-2.5 py-0.5 rounded-full">
@@ -116,7 +116,7 @@ export default function Bookmarks() {
                     </p>
                   </Link>
 
-                  <div className="flex items-center gap-2 pr-4 border-r border-slate-200 dark:border-slate-700/50 mr-2">
+                  <div className="flex items-center gap-2 pr-3 sm:pr-4 border-r border-slate-200 dark:border-slate-700/50 mr-1 sm:mr-2 shrink-0">
                     <button
                       type="button"
                       onClick={() => removeBookmark(bookmark.id)}

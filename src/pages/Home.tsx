@@ -130,17 +130,17 @@ export default function Home() {
   return (
     <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto">
       <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
-        <header className="glass rounded-2xl px-2 py-4 flex items-center justify-between max-w-2xl mx-auto header-green-shadow">
-          <div className="flex items-center gap-4">
+        <header className="glass rounded-2xl px-2.5 py-4 flex items-center justify-between gap-2 max-w-2xl mx-auto header-green-shadow overflow-hidden">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <div className="relative w-12 h-12 flex-shrink-0 flex items-center justify-center">
-              <img src="/icons/ornament.png" alt="Islamic Ornament" className="absolute w-20 h-20 max-w-none object-contain" />
+              <img src="/icons/ornament.png" alt="Islamic Ornament" className="w-16 h-16 max-w-none object-contain" />
             </div>
-            <div>
-              <h1 className="text-2xl font-black text-primary dark:text-emerald-400 text-shadow-emerald" style={{ fontFamily: 'var(--font-cairo)' }}>المصحف الشريف</h1>
-              <p className="text-xs text-black/60 dark:text-slate-400 font-medium">دليلك لرحلة بين القرآن والسنة</p>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-2xl font-black text-primary dark:text-emerald-400 text-shadow-emerald truncate" style={{ fontFamily: 'var(--font-cairo)' }}>المصحف الشريف</h1>
+              <p className="text-xs text-black/60 dark:text-slate-400 font-medium truncate">دليلك لرحلة بين القرآن والسنة</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <PWAInstallButton variant="compact" />
           </div>
         </header>
@@ -356,8 +356,8 @@ export default function Home() {
               <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-500/10 flex items-center justify-center text-amber-600 dark:text-amber-400 flex-shrink-0">
                 <ScrollText size={18} />
               </div>
-              <div>
-                <h4 className="text-lg font-bold text-black dark:text-slate-100">{formatPeaceBeUponHim(story.title)}</h4>
+              <div className="min-w-0 flex-1">
+                <h4 className="text-lg font-bold text-black dark:text-slate-100 truncate">{formatPeaceBeUponHim(story.title)}</h4>
                 <p className="text-xs text-black/60 dark:text-slate-400 line-clamp-1">{formatStoryContent(story.summary, { compact: true })}</p>
               </div>
             </Link>

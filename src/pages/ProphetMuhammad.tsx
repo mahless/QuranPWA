@@ -68,7 +68,7 @@ export default function ProphetMuhammad() {
         </header>
       </div>
 
-      <div className="space-y-8">
+      <div className="space-y-8 overflow-x-clip">
         {prophetData.sections.map((section, sectionIndex) => (
           <div key={section.id} className="space-y-4">
             <motion.div
