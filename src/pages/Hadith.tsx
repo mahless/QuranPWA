@@ -8,6 +8,8 @@ import { filterHadithsByFavorites } from '../utils/hadithFavorites';
 import { useStore } from '../store/useStore';
 import { formatHadithContent } from '../utils/textFormatters';
 import HadithExplanationModal from '../components/HadithExplanationModal';
+import { useModalBackHandler } from '../hooks/useModalBackHandler';
+import { useScrollLock } from '../hooks/useScrollLock';
 
 type HadithItem = (typeof hadithData)[number];
 
@@ -22,6 +24,10 @@ export default function Hadith() {
   const [displayLimit, setDisplayLimit] = useState(20);
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [selectedHadith, setSelectedHadith] = useState<HadithItem | null>(null);
+
+  useModalBackHandler(showInfoModal, () => setShowInfoModal(false), 'hadith_info');
+  useScrollLock(showInfoModal);
+  useModalBackHandler(isDropdownOpen, () => setIsDropdownOpen(false), 'hadith_book_dropdown');
 
   const focusedHadithId = useMemo(() => {
     const rawId = Number(searchParams.get('id'));

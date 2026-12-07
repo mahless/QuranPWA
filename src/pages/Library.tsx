@@ -1,15 +1,25 @@
 import React from 'react';
 import { ArrowRight, BookOpen, Sparkles, Scale, ShieldCheck, ScrollText } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { goToHomeRoot } from '../utils/backNavigationGuard';
 
 export default function Library() {
+  const navigate = useNavigate();
+
   return (
     <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto min-h-screen">
       <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
         <header className="glass rounded-2xl px-2.5 py-4 flex items-center gap-3 max-w-2xl mx-auto card-shadow overflow-hidden">
           <Link 
             to="/"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                e.preventDefault();
+                goToHomeRoot(navigate, '/library');
+              }
+            }}
+            aria-label="العودة للرئيسية"
             className="w-10 h-10 rounded-full bg-black/5 dark:bg-white/5 flex items-center justify-center text-black dark:text-white active:bg-black/10 dark:active:bg-white/10 transition-colors shrink-0"
           >
             <ArrowRight size={20} />

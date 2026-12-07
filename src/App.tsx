@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'r
 import { AnimatePresence, motion } from 'framer-motion';
 import BottomNav from './components/BottomNav';
 import ScrollToTop from './components/ScrollToTop';
+import HistoryGuard from './components/HistoryGuard';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { useStore } from './store/useStore';
 
@@ -270,6 +271,7 @@ export default function App() {
   return (
     <Router>
       <ScrollToTop />
+      <HistoryGuard />
       <AppContent />
     </Router>
   );

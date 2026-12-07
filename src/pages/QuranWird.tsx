@@ -15,11 +15,16 @@ import {
   WIRD_PORTION_OPTIONS,
   getWirdPortionOption
 } from '../utils/wirdUtils';
+import { useModalBackHandler } from '../hooks/useModalBackHandler';
+import { useScrollLock } from '../hooks/useScrollLock';
 
 export default function QuranWird() {
   const navigate = useNavigate();
   const { settings, progress, setSettings, resetKhatmah } = useWirdStore();
   const [showResetModal, setShowResetModal] = useState(false);
+
+  useModalBackHandler(showResetModal, () => setShowResetModal(false), 'wird_reset');
+  useScrollLock(showResetModal);
 
   const activePortion = getWirdPortionOption(settings.value);
   const effectiveSettings =

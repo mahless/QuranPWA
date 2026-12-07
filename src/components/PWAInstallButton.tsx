@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Download, Smartphone, Share, PlusSquare, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { useModalBackHandler } from '../hooks/useModalBackHandler';
+import { useScrollLock } from '../hooks/useScrollLock';
 
 interface PWAInstallButtonProps {
   variant?: 'compact' | 'card';
@@ -9,6 +11,9 @@ interface PWAInstallButtonProps {
 export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'compact' }) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+
+  useModalBackHandler(showIOSGuide, () => setShowIOSGuide(false), 'ios_install_guide');
+  useScrollLock(showIOSGuide);
 
   if (isInstalled) {
     return null;

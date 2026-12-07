@@ -15,6 +15,8 @@ import hadithDailyData from '../data/hadith/hadith_daily.json';
 import QuranWirdCard from '../components/QuranWirdCard';
 import AyahNumber from '../components/AyahNumber';
 import HadithExplanationModal from '../components/HadithExplanationModal';
+import { useModalBackHandler } from '../hooks/useModalBackHandler';
+import { useScrollLock } from '../hooks/useScrollLock';
 
 interface HomeCategory {
   id: string;
@@ -40,6 +42,9 @@ export default function Home() {
   const [dateKey, setDateKey] = useState(() => getLocalDateKey());
   const [wordMeaningsData, setWordMeaningsData] = useState<Record<string, { w: string; m: string }[]>>({});
   const { favoriteHadiths, toggleFavoriteHadith } = useStore();
+
+  useModalBackHandler(isDevModalOpen, () => setIsDevModalOpen(false), 'dev_credit');
+  useScrollLock(isDevModalOpen);
 
   useEffect(() => {
     import('../data/word_meanings_seraj.json')

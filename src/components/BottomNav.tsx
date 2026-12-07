@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Home, Search, Bookmark, Settings, Mail } from 'lucide-react';
 import { motion, LayoutGroup } from 'framer-motion';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import SettingsModal from './SettingsModal';
 import { useStore } from '../store/useStore';
+import { goToHomeRoot } from '../utils/backNavigationGuard';
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -26,6 +27,7 @@ export default function BottomNav() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const { modalCount } = useStore();
   const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     setIsVisible(true);
@@ -186,6 +188,19 @@ export default function BottomNav() {
                   key={item.path}
                   to={item.path}
                   tabIndex={isBarShown ? 0 : -1}
+                  onClick={(e) => {
+                    if (
+                      item.path === '/' &&
+                      !e.metaKey &&
+                      !e.ctrlKey &&
+                      !e.shiftKey &&
+                      !e.altKey &&
+                      e.button === 0
+                    ) {
+                      e.preventDefault();
+                      goToHomeRoot(navigate, location.pathname);
+                    }
+                  }}
                   className={({ isActive }) => {
                     const active = isActive && !isSettingsOpen;
                     return cn(

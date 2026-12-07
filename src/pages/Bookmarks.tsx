@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, Bookmark, Trash2, ChevronLeft, Heart, Book, Info } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import { goToHomeRoot } from '../utils/backNavigationGuard';
 import { useStore } from '../store/useStore';
 import { formatJuzLabel } from '../utils/arabicUtils';
 import { getBookmarkRoute } from '../utils/quranRangeUtils';
@@ -10,6 +11,7 @@ import { getFavoriteHadithsList } from '../utils/hadithFavorites';
 import { formatHadithContent } from '../utils/textFormatters';
 
 export default function Bookmarks() {
+  const navigate = useNavigate();
   const { bookmarks, removeBookmark, favoriteHadiths, removeFavoriteHadith } = useStore();
   const savedHadiths = useMemo(
     () => getFavoriteHadithsList(hadithData, favoriteHadiths),
@@ -28,6 +30,12 @@ export default function Bookmarks() {
         <header className="glass rounded-2xl px-2.5 py-4 flex items-center gap-3 max-w-2xl mx-auto card-shadow overflow-hidden">
           <Link 
             to="/"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                e.preventDefault();
+                goToHomeRoot(navigate, '/bookmarks');
+              }
+            }}
             aria-label="العودة للرئيسية"
             className="w-10 h-10 rounded-full bg-black/5 dark:bg-white/5 flex items-center justify-center text-black dark:text-white active:bg-black/10 dark:active:bg-white/10 transition-colors shrink-0"
           >
