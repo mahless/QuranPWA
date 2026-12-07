@@ -12,7 +12,18 @@ import "@fontsource/amiri/400.css";
 import "@fontsource/amiri/700.css";
 
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-  registerSW({ immediate: true });
+  if (import.meta.env.PROD) {
+    registerSW({ immediate: true });
+  } else {
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((registrations) => {
+        registrations.forEach((registration) => {
+          void registration.unregister();
+        });
+      })
+      .catch(() => {});
+  }
 }
 
 bootstrapHistoryGuard();

@@ -8,6 +8,55 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { useStore } from './store/useStore';
 
 let devReloadScheduled = false;
+const devImporters: Array<() => Promise<unknown>> = [];
+
+function reloadForDevMismatch() {
+  if (devReloadScheduled || typeof window === 'undefined') return;
+  try {
+    const lastReload = Number(sessionStorage.getItem('dev_sync_reload_ts') || '0');
+    if (Date.now() - lastReload < 3000) return;
+    sessionStorage.setItem('dev_sync_reload_ts', String(Date.now()));
+  } catch {
+    // Ignore sessionStorage restrictions
+  }
+  devReloadScheduled = true;
+  window.location.reload();
+}
+
+async function checkDevBundleSync(): Promise<boolean> {
+  if (!import.meta.env.DEV || typeof window === 'undefined') return true;
+  if (devReloadScheduled) return false;
+
+  const win = window as Window & {
+    __DEV_BOOT_ID__?: string;
+    __DEV_DEPS_HASH__?: string | null;
+  };
+  const initialBootId = win.__DEV_BOOT_ID__;
+
+  try {
+    const res = await fetch('/api/health', { cache: 'no-store' });
+    if (!res.ok) return true;
+    const data = (await res.json()) as { devBootId?: string; devDepsHash?: string | null };
+
+    if (!initialBootId || (data.devBootId && data.devBootId !== initialBootId)) {
+      reloadForDevMismatch();
+      return false;
+    }
+
+    if (data.devDepsHash) {
+      if (!win.__DEV_DEPS_HASH__) {
+        win.__DEV_DEPS_HASH__ = data.devDepsHash;
+      } else if (data.devDepsHash !== win.__DEV_DEPS_HASH__) {
+        reloadForDevMismatch();
+        return false;
+      }
+    }
+  } catch {
+    // Offline or unreachable — proceed with normal module import
+  }
+
+  return true;
+}
 
 function safeLazy<T extends React.ComponentType<any>>(
   importer: () => Promise<{ default: T }>
@@ -15,25 +64,11 @@ function safeLazy<T extends React.ComponentType<any>>(
   if (!import.meta.env.DEV) {
     return lazy(importer);
   }
+  devImporters.push(importer);
   return lazy(async () => {
-    if (devReloadScheduled) {
+    const inSync = await checkDevBundleSync();
+    if (!inSync) {
       return new Promise<{ default: T }>(() => {});
-    }
-    const initialBootId = (window as Window & { __DEV_BOOT_ID__?: string }).__DEV_BOOT_ID__;
-    if (initialBootId) {
-      try {
-        const res = await fetch('/api/health', { cache: 'no-store' });
-        if (res.ok) {
-          const data = (await res.json()) as { devBootId?: string };
-          if (data.devBootId && data.devBootId !== initialBootId) {
-            devReloadScheduled = true;
-            window.location.reload();
-            return new Promise<{ default: T }>(() => {});
-          }
-        }
-      } catch {
-        // Offline or unreachable — proceed with normal module import
-      }
     }
     return importer();
   });
@@ -211,6 +246,35 @@ function AppContent() {
   React.useEffect(() => {
     resetModalCount();
   }, [resetModalCount]);
+
+  React.useEffect(() => {
+    if (!import.meta.env.DEV) return;
+
+    let cancelled = false;
+    const warmUp = async () => {
+      const inSync = await checkDevBundleSync();
+      if (!inSync || cancelled) return;
+      await Promise.allSettled(devImporters.map((load) => load()));
+    };
+    void warmUp();
+
+    const handleSyncCheck = () => {
+      if (document.visibilityState === 'visible') {
+        void checkDevBundleSync();
+      }
+    };
+    const handleFocus = () => {
+      void checkDevBundleSync();
+    };
+
+    document.addEventListener('visibilitychange', handleSyncCheck);
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', handleSyncCheck);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, []);
 
   return (
     <div className="min-h-screen w-full max-w-full bg-[#FDFBF7] dark:bg-dark-bg transition-colors duration-500 relative overflow-x-clip">

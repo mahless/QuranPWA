@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, Settings, Share2, Type, Eye, EyeOff, Bookmark, BookmarkCheck, Search, X, CheckCircle2, Play, Pause, Zap, ScrollText } from 'lucide-react';
+import { ArrowRight, Settings, Share2, Type, Eye, EyeOff, Bookmark, BookmarkCheck, Search, X, CheckCircle2, Play, Pause, Zap, ScrollText, BookOpen } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import surahsData from '../data/surahs.json';
 import storiesData from '../data/stories.json';
@@ -23,6 +23,7 @@ import { formatPeaceBeUponHim } from '../utils/textFormatters';
 import VerseExplanationModal from '../components/VerseExplanationModal';
 import { resolveVerseSurahName, formatJuzLabel, isAyahInVerseRanges } from '../utils/arabicUtils';
 import { isJuz30FullPage, resolveSurahRange, JUZ_30_NUMBER, JUZ_30_START_SURAH } from '../utils/quranRangeUtils';
+import { getGlobalVerseIndex, getNextWirdRange, getWirdPortionOption, TOTAL_VERSES } from '../utils/wirdUtils';
 
 export default function SurahDetails() {
   const { id } = useParams();
@@ -38,12 +39,12 @@ export default function SurahDetails() {
   const verseRange = queryParams.get('verses');
   const targetVerse = queryParams.get('v');
   const isWird = queryParams.get('wird') === 'true';
-  const { markAsRead } = useWirdStore();
+  const { settings: wirdSettings, markAsRead } = useWirdStore();
   const isMarkingWirdRef = useRef(false);
 
   useEffect(() => {
     isMarkingWirdRef.current = false;
-  }, [location.search]);
+  }, [id, location.search]);
 
   const [selectedTafsirVerse, setSelectedTafsirVerse] = useState<VerseWithSurah | null>(null);
   const [tafsirData, setTafsirData] = useState<Record<string, string[]>>({});
@@ -136,6 +137,8 @@ export default function SurahDetails() {
   useEffect(() => {
     setHasInitialScrolled(false);
     setActiveVerse(null);
+    setIsAutoScrolling(false);
+    window.scrollTo(0, 0);
   }, [id, location.search]);
 
   useEffect(() => {
@@ -913,15 +916,16 @@ export default function SurahDetails() {
             )}
           </motion.div>
 
-          {/* Wird Completion Button - only shown at the end of the Wird page */}
+          {/* Wird Completion Actions - only shown at the end of the Wird page */}
           {isWird && displayedVerses.length > 0 && (
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              className="mt-6 mb-2"
+              className="mt-6 mb-2 grid grid-cols-3 gap-2.5 w-full"
             >
               <button
+                type="button"
                 onClick={() => {
                   if (isMarkingWirdRef.current) return;
                   const lastVerse = displayedVerses[displayedVerses.length - 1];
@@ -948,14 +952,47 @@ export default function SurahDetails() {
                     markAsRead({ surah: lastVerse.surahId, ayah: lastVerse.number });
 
                     setTimeout(() => {
-                      navigate('/wird');
+                      navigate('/wird', { replace: true });
                     }, 800);
                   }
                 }}
-                className="w-full py-4 glass text-primary dark:text-emerald-400 rounded-2xl text-lg font-black flex items-center justify-center gap-2 active:scale-[0.98] transition-all border border-primary/20 dark:border-emerald-500/20 shadow-xl shadow-primary/10 dark:shadow-emerald-500/10"
+                className="col-span-2 py-4 px-3 glass bg-primary/10 dark:bg-emerald-500/15 text-primary dark:text-emerald-400 rounded-2xl text-base sm:text-lg font-black flex items-center justify-center gap-2 active:scale-[0.98] transition-all border border-primary/25 dark:border-emerald-500/25 shadow-xl shadow-primary/10 dark:shadow-emerald-500/10 min-w-0"
               >
-                <CheckCircle2 size={24} />
-                تمت قراءة الورد اليومي
+                <CheckCircle2 size={22} className="shrink-0" />
+                <span className="truncate">تم قراءة الورد</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (isMarkingWirdRef.current) return;
+                  const lastVerse = displayedVerses[displayedVerses.length - 1];
+                  if (!lastVerse) return;
+
+                  isMarkingWirdRef.current = true;
+                  const completedGlobalIndex = getGlobalVerseIndex(lastVerse.surahId, lastVerse.number);
+                  markAsRead({ surah: lastVerse.surahId, ayah: lastVerse.number });
+
+                  if (completedGlobalIndex >= TOTAL_VERSES) {
+                    navigate('/wird', { replace: true });
+                    return;
+                  }
+
+                  const activePortion = getWirdPortionOption(wirdSettings.value);
+                  const nextWird = getNextWirdRange(
+                    { surah: lastVerse.surahId, ayah: lastVerse.number },
+                    { ...wirdSettings, mode: 'juz', value: activePortion.value }
+                  );
+
+                  navigate(
+                    `/surahs/${nextWird.startSurah}?startAyah=${nextWird.startAyah}&endSurah=${nextWird.endSurah}&endAyah=${nextWird.endAyah}&wird=true`,
+                    { replace: true }
+                  );
+                }}
+                className="col-span-1 py-3 px-2 glass text-slate-700 dark:text-slate-200 rounded-2xl text-xs sm:text-sm font-black flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 active:scale-[0.98] transition-all border border-black/10 dark:border-white/10 shadow-lg min-w-0 text-center leading-tight"
+              >
+                <BookOpen size={16} className="text-primary dark:text-emerald-400 shrink-0" />
+                <span>قراءة ورد آخر</span>
               </button>
             </motion.div>
           )}

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
@@ -11,13 +12,29 @@ const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 const DEV_BOOT_ID = crypto.randomUUID();
 
+function readViteDepsHash(): string | null {
+  if (IS_PROD) return null;
+  try {
+    const metadataPath = path.resolve(__dirname, 'node_modules', '.vite', 'deps', '_metadata.json');
+    const raw = fs.readFileSync(metadataPath, 'utf8');
+    const parsed = JSON.parse(raw) as { browserHash?: string };
+    return typeof parsed.browserHash === 'string' && parsed.browserHash ? parsed.browserHash : null;
+  } catch {
+    return null;
+  }
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '32kb' }));
 
   app.get('/api/health', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json(IS_PROD ? { ok: true } : { ok: true, devBootId: DEV_BOOT_ID });
+    res.json(
+      IS_PROD
+        ? { ok: true }
+        : { ok: true, devBootId: DEV_BOOT_ID, devDepsHash: readViteDepsHash() }
+    );
   });
 
   app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
@@ -37,9 +54,10 @@ async function startServer() {
       {
         name: 'inject-dev-boot-id',
         transformIndexHtml(html: string) {
+          const depsHash = readViteDepsHash();
           return html.replace(
             '<head>',
-            `<head><script>window.__DEV_BOOT_ID__=${JSON.stringify(DEV_BOOT_ID)};</script>`
+            `<head><script>window.__DEV_BOOT_ID__=${JSON.stringify(DEV_BOOT_ID)};window.__DEV_DEPS_HASH__=${JSON.stringify(depsHash)};</script>`
           );
         },
       },
