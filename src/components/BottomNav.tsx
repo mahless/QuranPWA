@@ -116,7 +116,7 @@ export default function BottomNav() {
                         layoutId="activeNavGlow"
                         transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                         aria-hidden="true"
-                        className="pointer-events-none absolute -inset-x-1.5 -inset-y-1 rounded-full bg-emerald-500/12 dark:bg-emerald-400/15 blur-[6px] shadow-[0_0_12px_rgba(16,185,129,0.2)] dark:shadow-[0_0_15px_rgba(16,185,129,0.28)]"
+                        className="pointer-events-none absolute inset-x-0 inset-y-0.5 rounded-full bg-emerald-500/[0.06] dark:bg-emerald-400/[0.08] blur-[4px] shadow-[0_0_6px_rgba(16,185,129,0.09)] dark:shadow-[0_0_8px_rgba(16,185,129,0.12)]"
                       />
                     )}
                     <item.icon size={22} strokeWidth={isSettingsOpen ? 2.5 : 2} className="relative z-10" />
@@ -156,7 +156,7 @@ export default function BottomNav() {
                               layoutId="activeNavGlow"
                               transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                               aria-hidden="true"
-                              className="pointer-events-none absolute -inset-1.5 rounded-full bg-emerald-500/14 dark:bg-emerald-400/18 blur-[6px] shadow-[0_0_12px_rgba(16,185,129,0.22)] dark:shadow-[0_0_15px_rgba(16,185,129,0.3)]"
+                              className="pointer-events-none absolute -inset-0.5 rounded-full bg-emerald-500/[0.07] dark:bg-emerald-400/[0.09] blur-[4px] shadow-[0_0_6px_rgba(16,185,129,0.1)] dark:shadow-[0_0_8px_rgba(16,185,129,0.14)]"
                             />
                           )}
                           <div
@@ -220,7 +220,7 @@ export default function BottomNav() {
                             layoutId="activeNavGlow"
                             transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                             aria-hidden="true"
-                            className="pointer-events-none absolute -inset-x-1.5 -inset-y-1 rounded-full bg-emerald-500/12 dark:bg-emerald-400/15 blur-[6px] shadow-[0_0_12px_rgba(16,185,129,0.2)] dark:shadow-[0_0_15px_rgba(16,185,129,0.28)]"
+                            className="pointer-events-none absolute inset-x-0 inset-y-0.5 rounded-full bg-emerald-500/[0.06] dark:bg-emerald-400/[0.08] blur-[4px] shadow-[0_0_6px_rgba(16,185,129,0.09)] dark:shadow-[0_0_8px_rgba(16,185,129,0.12)]"
                           />
                         )}
                         <item.icon size={22} strokeWidth={active ? 2.5 : 2} className="relative z-10" />

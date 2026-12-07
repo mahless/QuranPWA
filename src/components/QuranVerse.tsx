@@ -17,7 +17,7 @@ interface QuranVerseProps {
 const QuranVerse = memo(({ text, number, className = "", center = false }: QuranVerseProps) => {
   return (
     <div className={`${center ? 'quran-text-center' : 'quran-text'} my-2 select-none ${className}`} dir="rtl">
-      <span className="inline-block px-2">
+      <span className="inline-block max-w-full px-2">
         <FormattedQuranText text={text} />
         {number !== undefined && (
           <>

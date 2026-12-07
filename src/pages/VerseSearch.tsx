@@ -45,7 +45,7 @@ export default function VerseSearch() {
   }, []);
 
   return (
-    <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto min-h-screen">
+    <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto min-h-screen w-full min-w-0">
       {/* Header */}
       <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
         <header className="glass rounded-2xl px-2.5 py-4 flex items-center gap-3 max-w-2xl mx-auto card-shadow overflow-hidden">
@@ -66,7 +66,7 @@ export default function VerseSearch() {
       </div>
 
       {/* Search Input */}
-      <div className="mb-6">
+      <div className="mb-6 w-full min-w-0">
         <div className="relative">
           <SearchIcon size={18} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
           <input
@@ -103,7 +103,7 @@ export default function VerseSearch() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="space-y-3"
+            className="space-y-3 w-full min-w-0"
           >
             {results.map((v: any, idx: number) => (
               <motion.div
@@ -111,25 +111,26 @@ export default function VerseSearch() {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: Math.min(idx, 10) * 0.02 }}
+                className="w-full min-w-0"
               >
                 <Link
                   to={`/surahs/${v.s}?v=${v.v}`}
-                  className="block glass rounded-2xl card-shadow overflow-hidden active:border-primary/20 dark:active:border-emerald-500/20 border border-transparent transition-all group"
+                  className="block w-full max-w-full min-w-0 glass rounded-2xl card-shadow overflow-hidden active:border-primary/20 dark:active:border-emerald-500/20 border border-transparent transition-all group"
                 >
                   {/* Surah info bar */}
-                  <div className="px-4 py-2 bg-primary/5 dark:bg-emerald-500/5 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <BookOpen size={12} className="text-primary dark:text-emerald-400" />
-                      <span className="text-sm quran-name text-primary dark:text-emerald-400">
+                  <div className="px-4 py-2 bg-primary/5 dark:bg-emerald-500/5 flex items-center justify-between gap-2 min-w-0">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <BookOpen size={12} className="text-primary dark:text-emerald-400 shrink-0" />
+                      <span className="text-sm quran-name text-primary dark:text-emerald-400 truncate">
                         سورة {v.surahName}
                       </span>
                     </div>
-                    <span className="text-xs text-slate-400 dark:text-slate-500 font-medium">
+                    <span className="text-xs text-slate-400 dark:text-slate-500 font-medium shrink-0">
                       آية {v.v}
                     </span>
                   </div>
                   {/* Verse text */}
-                  <div className="px-4 py-3">
+                  <div className="px-4 py-3 w-full min-w-0 overflow-hidden">
                     <QuranVerse 
                       text={v.t} 
                       className="!my-0 !text-lg !leading-loose text-black/90 dark:text-white/90 active:text-primary dark:active:text-emerald-400 transition-colors" 
