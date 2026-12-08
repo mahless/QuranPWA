@@ -37,6 +37,8 @@ export default defineConfig(() => {
           scope: '/',
           dir: 'rtl',
           lang: 'ar',
+          categories: ['books', 'education', 'lifestyle'],
+          prefer_related_applications: false,
           icons: [
             {
               src: '/pwa-192x192.png',
