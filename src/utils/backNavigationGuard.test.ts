@@ -5,6 +5,7 @@ import {
   computeRouteSyncPlan,
   computeModalPushPlan,
   shouldCloseModalOnPopState,
+  shouldShowExitPromptOnPopState,
   computeGoHomePlan,
   getGuardRole,
   getHistoryIndex,
@@ -202,3 +203,42 @@ test('computeGoHomePlan unwinds history back to home_guard instead of stacking /
     { action: 'navigate_replace' }
   );
 });
+
+test('shouldShowExitPromptOnPopState returns true only when popping onto exit_base on Home with no open modal', () => {
+  assert.equal(
+    shouldShowExitPromptOnPopState({
+      pathname: '/',
+      state: makeGuardHistoryState('exit_base', 0),
+      hasOpenModal: false,
+    }),
+    true
+  );
+
+  assert.equal(
+    shouldShowExitPromptOnPopState({
+      pathname: '/',
+      state: makeGuardHistoryState('home_guard', 1),
+      hasOpenModal: false,
+    }),
+    false
+  );
+
+  assert.equal(
+    shouldShowExitPromptOnPopState({
+      pathname: '/bookmarks',
+      state: makeGuardHistoryState('exit_base', 0),
+      hasOpenModal: false,
+    }),
+    false
+  );
+
+  assert.equal(
+    shouldShowExitPromptOnPopState({
+      pathname: '/',
+      state: makeGuardHistoryState('exit_base', 0),
+      hasOpenModal: true,
+    }),
+    false
+  );
+});
+

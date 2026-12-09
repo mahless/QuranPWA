@@ -288,6 +288,17 @@ export function shouldCloseModalOnPopState(eventState: unknown, modalToken: stri
   return !stack.includes(modalToken);
 }
 
+export function shouldShowExitPromptOnPopState(params: {
+  pathname: string;
+  state: unknown;
+  hasOpenModal?: boolean;
+}): boolean {
+  const { pathname, state, hasOpenModal = false } = params;
+  if (hasOpenModal) return false;
+  if (pathname !== '/') return false;
+  return getGuardRole(state) === 'exit_base';
+}
+
 export function computeGoHomePlan(params: {
   pathname: string;
   currentIdx: number;
