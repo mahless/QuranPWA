@@ -80,6 +80,10 @@ if (import.meta.env.PROD) {
   );
 }
 
+function isImmutableHashedAsset(urlPath: string): boolean {
+  return /^\/assets\/.*-[A-Za-z0-9_-]{6,}\.(js|css|woff2?|ttf|png|svg)$/.test(urlPath);
+}
+
 async function warmAllManifestAndStaticAssets(extraUrls: string[] = [], force = false): Promise<number> {
   const urlSet = new Set<string>();
   for (const entry of manifestEntries) {
@@ -104,7 +108,8 @@ async function warmAllManifestAndStaticAssets(extraUrls: string[] = [], force = 
     const batch = allUrls.slice(i, i + concurrency);
     await Promise.allSettled(
       batch.map(async (assetUrl) => {
-        if (!force) {
+        const shouldSkipIfCached = !force || isImmutableHashedAsset(assetUrl);
+        if (shouldSkipIfCached) {
           const existing = await caches.match(assetUrl, { ignoreSearch: true });
           if (existing) return;
         }
@@ -128,7 +133,12 @@ sw.addEventListener('install', () => {
 });
 
 sw.addEventListener('activate', (event: SwExtendableEvent) => {
-  event.waitUntil(sw.clients.claim());
+  event.waitUntil(
+    Promise.all([
+      sw.clients.claim(),
+      warmAllManifestAndStaticAssets([], false).catch(() => 0),
+    ])
+  );
 });
 
 sw.addEventListener('message', (event: SwMessageEvent) => {

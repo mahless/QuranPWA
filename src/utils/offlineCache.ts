@@ -79,7 +79,7 @@ async function warmAssetsViaServiceWorker(urls: readonly string[], force: boolea
 
     return await new Promise<number>((resolve) => {
       const channel = new MessageChannel();
-      const timeout = window.setTimeout(() => resolve(0), 6000);
+      const timeout = window.setTimeout(() => resolve(0), 25000);
 
       channel.port1.onmessage = (event) => {
         window.clearTimeout(timeout);

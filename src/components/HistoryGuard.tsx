@@ -2,16 +2,24 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  getExitToastBottomClass,
   shouldShowExitPromptOnPopState,
   syncHistoryGuardOnLocationChange,
 } from '../utils/backNavigationGuard';
+import { resolveOfflineDisplayState, shouldShowFloatingInstallBanner } from '../utils/pwaUtils';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useStore } from '../store/useStore';
 
 const EXIT_PROMPT_DURATION_MS = 2500;
 
 export default function HistoryGuard() {
   const location = useLocation();
+  const isOnline = useOnlineStatus();
+  const { isInstalled, isInstallable, isIOS } = usePWAInstall();
   const modalCount = useStore((state) => state.modalCount);
+  const offlineBannerDismissed = useStore((state) => state.offlineBannerDismissed);
+  const floatingInstallDismissed = useStore((state) => state.floatingInstallDismissed);
   const [showExitPrompt, setShowExitPrompt] = useState(false);
   const timerRef = useRef<number | null>(null);
 
@@ -67,6 +75,25 @@ export default function HistoryGuard() {
     };
   }, []);
 
+  const isOfflineBannerVisible =
+    resolveOfflineDisplayState({
+      isOnline,
+      isBannerDismissed: offlineBannerDismissed,
+    }) === 'banner';
+
+  const isFloatingInstallVisible = shouldShowFloatingInstallBanner({
+    isInstalled,
+    isInstallable,
+    isIOS,
+    isDismissed: floatingInstallDismissed,
+    hasOpenModal: modalCount > 0,
+  });
+
+  const bottomClass = getExitToastBottomClass({
+    isOfflineBannerVisible,
+    isFloatingInstallVisible,
+  });
+
   return (
     <AnimatePresence>
       {showExitPrompt && (
@@ -78,7 +105,7 @@ export default function HistoryGuard() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 6, scale: 0.96 }}
           transition={{ duration: 0.14, ease: 'easeOut' }}
-          className="fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-[56] pointer-events-none max-w-[calc(100vw-2rem)] px-4 py-2 rounded-2xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold text-center shadow-xl border border-slate-700/50 dark:border-white/15"
+          className={`fixed ${bottomClass} left-1/2 -translate-x-1/2 z-[56] pointer-events-none max-w-[calc(100vw-2rem)] px-4 py-2 rounded-2xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold text-center shadow-xl border border-slate-700/50 dark:border-white/15 transition-[bottom] duration-200`}
         >
           اضغط مرة أخرى لإغلاق التطبيق
         </motion.div>
@@ -86,4 +113,3 @@ export default function HistoryGuard() {
     </AnimatePresence>
   );
 }
-

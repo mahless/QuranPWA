@@ -59,6 +59,8 @@ interface AppState {
   offlineBannerDismissed: boolean;
   dismissOfflineBanner: () => void;
   showOfflineBanner: () => void;
+  floatingInstallDismissed: boolean;
+  dismissFloatingInstall: () => void;
   restoreBackup: (data: {
     theme: 'light' | 'dark' | 'auto';
     fontSize: number;
@@ -122,6 +124,26 @@ export const useStore = create<AppState>()(
       offlineBannerDismissed: false,
       dismissOfflineBanner: () => set({ offlineBannerDismissed: true }),
       showOfflineBanner: () => set({ offlineBannerDismissed: false }),
+      floatingInstallDismissed:
+        typeof window !== 'undefined'
+          ? (() => {
+              try {
+                return window.sessionStorage.getItem('pwa_floating_install_dismissed') === '1';
+              } catch {
+                return false;
+              }
+            })()
+          : false,
+      dismissFloatingInstall: () => {
+        if (typeof window !== 'undefined') {
+          try {
+            window.sessionStorage.setItem('pwa_floating_install_dismissed', '1');
+          } catch {
+            // Ignore restricted sessionStorage
+          }
+        }
+        set({ floatingInstallDismissed: true });
+      },
       restoreBackup: (data) => set({
         theme: data.theme,
         fontSize: data.fontSize,
@@ -143,6 +165,8 @@ export const useStore = create<AppState>()(
           offlineBannerDismissed,
           dismissOfflineBanner,
           showOfflineBanner,
+          floatingInstallDismissed,
+          dismissFloatingInstall,
           restoreBackup,
           ...persistedState
         } = state;

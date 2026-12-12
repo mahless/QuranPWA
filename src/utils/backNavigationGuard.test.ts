@@ -7,6 +7,7 @@ import {
   shouldCloseModalOnPopState,
   shouldShowExitPromptOnPopState,
   computeGoHomePlan,
+  getExitToastBottomClass,
   getGuardRole,
   getHistoryIndex,
   getModalStack,
@@ -239,6 +240,25 @@ test('shouldShowExitPromptOnPopState returns true only when popping onto exit_ba
       hasOpenModal: true,
     }),
     false
+  );
+});
+
+test('getExitToastBottomClass avoids overlapping offline and floating install banners', () => {
+  assert.equal(
+    getExitToastBottomClass({ isOfflineBannerVisible: false, isFloatingInstallVisible: false }),
+    'bottom-[calc(6.25rem+env(safe-area-inset-bottom))]'
+  );
+  assert.equal(
+    getExitToastBottomClass({ isOfflineBannerVisible: true, isFloatingInstallVisible: false }),
+    'bottom-[calc(9.25rem+env(safe-area-inset-bottom))]'
+  );
+  assert.equal(
+    getExitToastBottomClass({ isOfflineBannerVisible: false, isFloatingInstallVisible: true }),
+    'bottom-[calc(10.5rem+env(safe-area-inset-bottom))]'
+  );
+  assert.equal(
+    getExitToastBottomClass({ isOfflineBannerVisible: true, isFloatingInstallVisible: true }),
+    'bottom-[calc(14rem+env(safe-area-inset-bottom))]'
   );
 });
 

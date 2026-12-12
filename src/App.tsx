@@ -258,13 +258,24 @@ function AppContent() {
       }
     };
 
+    const handleVisibilitySync = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) {
+        void syncOfflineAssets({ reason: 'online' });
+      }
+    };
+
     if (navigator.onLine) {
       void syncOfflineAssets({ reason: 'startup' });
     }
 
     window.addEventListener('online', handleOnlineSync);
+    document.addEventListener('visibilitychange', handleVisibilitySync);
+    navigator.serviceWorker?.addEventListener('controllerchange', handleOnlineSync);
+
     return () => {
       window.removeEventListener('online', handleOnlineSync);
+      document.removeEventListener('visibilitychange', handleVisibilitySync);
+      navigator.serviceWorker?.removeEventListener('controllerchange', handleOnlineSync);
     };
   }, []);
 

@@ -299,6 +299,22 @@ export function shouldShowExitPromptOnPopState(params: {
   return getGuardRole(state) === 'exit_base';
 }
 
+export function getExitToastBottomClass(options: {
+  isOfflineBannerVisible: boolean;
+  isFloatingInstallVisible: boolean;
+}): string {
+  if (options.isOfflineBannerVisible && options.isFloatingInstallVisible) {
+    return 'bottom-[calc(14rem+env(safe-area-inset-bottom))]';
+  }
+  if (options.isFloatingInstallVisible) {
+    return 'bottom-[calc(10.5rem+env(safe-area-inset-bottom))]';
+  }
+  if (options.isOfflineBannerVisible) {
+    return 'bottom-[calc(9.25rem+env(safe-area-inset-bottom))]';
+  }
+  return 'bottom-[calc(6.25rem+env(safe-area-inset-bottom))]';
+}
+
 export function computeGoHomePlan(params: {
   pathname: string;
   currentIdx: number;

@@ -12,33 +12,14 @@ interface PWAInstallButtonProps {
   variant?: 'floating' | 'card';
 }
 
-const FLOATING_DISMISS_KEY = 'pwa_floating_install_dismissed';
-
-function readDismissedFlag(): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    return window.sessionStorage.getItem(FLOATING_DISMISS_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function writeDismissedFlag() {
-  if (typeof window === 'undefined') return;
-  try {
-    window.sessionStorage.setItem(FLOATING_DISMISS_KEY, '1');
-  } catch {
-    // Ignore restricted sessionStorage
-  }
-}
-
 export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'floating' }) => {
   const { isInstallable, isInstalled, isIOS, install, prepareOfflineAssets } = usePWAInstall();
   const isOnline = useOnlineStatus();
   const modalCount = useStore((state) => state.modalCount);
   const offlineBannerDismissed = useStore((state) => state.offlineBannerDismissed);
+  const isDismissed = useStore((state) => state.floatingInstallDismissed);
+  const dismissFloatingInstall = useStore((state) => state.dismissFloatingInstall);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
-  const [isDismissed, setIsDismissed] = useState(() => readDismissedFlag());
 
   useModalBackHandler(showIOSGuide, () => setShowIOSGuide(false), 'ios_install_guide');
   useScrollLock(showIOSGuide);
@@ -170,8 +151,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'f
   };
 
   const handleDismiss = () => {
-    writeDismissedFlag();
-    setIsDismissed(true);
+    dismissFloatingInstall();
   };
 
   return (
