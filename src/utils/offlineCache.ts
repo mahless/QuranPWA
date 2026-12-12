@@ -16,6 +16,7 @@ export const CRITICAL_OFFLINE_ASSETS = [
   '/fonts/Cairo-Regular.woff2',
   '/fonts/JannaLT-Regular.ttf',
   '/fonts/KFGQPC_Uthman_Taha_Naskh.woff2',
+  '/fonts/UthmanicHafs_V22.ttf',
 ] as const;
 
 export type OfflineSyncReason = 'install' | 'online' | 'startup';

@@ -1,4 +1,13 @@
-/* Local Font Declaration for Quran (KFGQPC Uthman Taha Naskh) */
+/* Official King Fahd Complex Medina Mushaf Font (Uthmanic Hafs v2.2) */
+@font-face {
+  font-family: 'UthmanicHafs';
+  src: url('/fonts/UthmanicHafs_V22.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Local Font Declaration for Quran fallback (KFGQPC Uthman Taha Naskh) */
 @font-face {
   font-family: 'UthmanTaha';
   src: url('/fonts/KFGQPC_Uthman_Taha_Naskh.woff2') format('woff2');
@@ -42,7 +51,7 @@
 @theme {
   --font-sans: "Janna", "CairoLocal", "Cairo", "Segoe UI", "Tahoma", "Arial", sans-serif;
   --font-cairo: "CairoLocal", "Cairo", "Segoe UI", "Tahoma", "Arial", sans-serif;
-  --font-quran: "UthmanTaha", "Amiri", "Traditional Arabic", serif;
+  --font-quran: "UthmanicHafs", "UthmanTaha", "Amiri", "Traditional Arabic", serif;
 
   --color-primary: #065f46;
   /* emerald-900 */

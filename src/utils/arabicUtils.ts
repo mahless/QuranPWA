@@ -10,13 +10,11 @@ export const normalizeArabic = (text: string): string => {
     .toLowerCase()
     // Remove BOM
     .replace(/\uFEFF/g, '')
-    // Remove standard diacritics/tashkeel (U+064B - U+0652)
-    .replace(/[\u064B-\u0652]/g, '')
-    // Remove extended Arabic diacritics (maddah U+0653, hamza above U+0654)
-    .replace(/[\u0653\u0654]/g, '')
+    // Remove standard & extended KFGQPC V2.2 diacritics/tashkeel (U+064B - U+065F, including ٞ ٖ ٗ ٕ ٓ ٔ)
+    .replace(/[\u064B-\u065F]/g, '')
     // Convert superscript alef (U+0670) to regular alef — it represents a real letter in Quranic text
     .replace(/\u0670/g, 'ا')
-    // Remove Quranic annotation signs (U+06D6 - U+06ED): stop marks, sajdah, etc.
+    // Remove Quranic annotation signs (U+06D6 - U+06ED): stop marks, sajdah, V2.2 sukun ۡ, etc.
     .replace(/[\u06D6-\u06ED]/g, '')
     // Remove tatweel (kashida)
     .replace(/\u0640/g, '')
@@ -28,7 +26,6 @@ export const normalizeArabic = (text: string): string => {
     .replace(/ة/g, 'ه')
     // Normalize Yaa (ي) and Alef Maksura (ى) to bare Yaa (ي)
     .replace(/[يى]/g, 'ي')
-    // Remove small high/low marks used in Quran typography (U+06D0-U+06D5 range letters if any)
     // Remove extra spaces
     .replace(/\s+/g, ' ')
     .trim();
@@ -39,14 +36,13 @@ export const normalizeArabic = (text: string): string => {
  */
 export const removeTashkeel = (text: string): string => {
   if (!text) return '';
-  return text
-    .replace(/[\u064B-\u0652]/g, '') // Standard Tashkeel
-    .replace(/[\u0653\u0654]/g, ''); // Maddah and Hamza above
+  return text.replace(/[\u064B-\u065F]/g, '');
 };
 
 /**
- * Formats Quranic text for display, specifically handling the Iqlab Meem (U+06E2)
- * Removes it unless the next base letter is Baa (ب) or Meem (م).
+ * Formats Quranic text for display with official KFGQPC UthmanicHafs V2.2 font:
+ * strips BOM and legacy mid-verse sequential-tanween U+06E2 unless followed by Baa (ب),
+ * while preserving genuine end-of-ayah Iqlab (e.g. أَحَدُۢ) and native standard Kaf (ك).
  */
 export const formatQuranText = (text: string): string => {
   if (!text) return '';
@@ -59,7 +55,6 @@ export const formatQuranText = (text: string): string => {
     let nextLetter = '';
     for (let i = offset + 1; i < originalString.length; i++) {
       const char = originalString[i];
-      // Check if char is an Arabic letter (basic + Alef Wasla)
       if (/[\u0621-\u064A\u0671]/.test(char)) {
         nextIndex = i;
         nextLetter = char;
@@ -67,17 +62,21 @@ export const formatQuranText = (text: string): string => {
       }
     }
 
+    // Preserve end-of-ayah Iqlab (KFGQPC V2.2 encodes U+06E2 at ayah end only when next ayah/Basmalah begins with ب)
+    if (nextIndex === -1) {
+      return match;
+    }
+
     // Keep Iqlab small high meem when immediately followed by Baa (ب)
     if (nextLetter === '\u0628') {
       return match;
     }
 
-    // Handle Fathatan + trailing silent Alif/Alif Maksura (e.g. لَنَسْفَعًۢا بِٱلنَّاصِيَةِ)
+    // Handle Fathatan/Fatha + trailing silent Alif/Alif Maksura before Baa (e.g. لَنَسۡفَعَۢا بِٱلنَّاصِيَةِ)
     const prevChar = offset > 0 ? originalString[offset - 1] : '';
     if (
-      prevChar === '\u064B' &&
+      (prevChar === '\u064B' || prevChar === '\u064E') &&
       (nextLetter === '\u0627' || nextLetter === '\u0649') &&
-      nextIndex !== -1 &&
       (nextIndex + 1 >= originalString.length || /[\s\u06D6-\u06DB]/.test(originalString[nextIndex + 1]))
     ) {
       for (let j = nextIndex + 1; j < originalString.length; j++) {
@@ -91,14 +90,9 @@ export const formatQuranText = (text: string): string => {
       }
     }
 
-    // Remove Tanzil's sequential-tanween U+06E2 before all other letters (including Meem)
+    // Remove legacy mid-verse sequential-tanween U+06E2 before non-Baa letters
     return '';
   });
-
-  // Force 'الكاف العريضة' (Wide Kaf) by replacing standard Kaf (\u0643) with Swash Kaf (\u06AA).
-  // This is the native Unicode character for the Stretched Kaf used in Quranic calligrapy.
-  // We only replace medial/initial Kafs, which are followed by any diacritics and then another connecting letter.
-  formatted = formatted.replace(/\u0643([\u064B-\u065F\u0670\u06D6-\u06ED]*)(?=[\u0621-\u064A\u0671\u06AA])/g, '\u06AA$1');
 
   return formatted;
 };
