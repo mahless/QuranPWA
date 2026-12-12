@@ -56,6 +56,9 @@ interface AppState {
   incrementModalCount: () => void;
   decrementModalCount: () => void;
   resetModalCount: () => void;
+  offlineBannerDismissed: boolean;
+  dismissOfflineBanner: () => void;
+  showOfflineBanner: () => void;
   restoreBackup: (data: {
     theme: 'light' | 'dark' | 'auto';
     fontSize: number;
@@ -116,6 +119,9 @@ export const useStore = create<AppState>()(
       incrementModalCount: () => set((state) => ({ modalCount: state.modalCount + 1 })),
       decrementModalCount: () => set((state) => ({ modalCount: Math.max(0, state.modalCount - 1) })),
       resetModalCount: () => set({ modalCount: 0 }),
+      offlineBannerDismissed: false,
+      dismissOfflineBanner: () => set({ offlineBannerDismissed: true }),
+      showOfflineBanner: () => set({ offlineBannerDismissed: false }),
       restoreBackup: (data) => set({
         theme: data.theme,
         fontSize: data.fontSize,
@@ -134,6 +140,9 @@ export const useStore = create<AppState>()(
           incrementModalCount,
           decrementModalCount,
           resetModalCount,
+          offlineBannerDismissed,
+          dismissOfflineBanner,
+          showOfflineBanner,
           restoreBackup,
           ...persistedState
         } = state;

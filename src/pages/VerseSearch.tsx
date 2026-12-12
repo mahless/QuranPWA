@@ -7,6 +7,7 @@ import surahsData from '../data/surahs.json';
 import { normalizeArabic } from '../utils/arabicUtils';
 import { searchVerses } from '../utils/searchUtils';
 import QuranVerse from '../components/QuranVerse';
+import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
 
 // Build a quick lookup for surah Arabic names
 const surahNameMap: Record<number, string> = {};
@@ -62,6 +63,7 @@ export default function VerseSearch() {
               ابحث في جميع آيات القرآن الكريم
             </p>
           </div>
+          <OfflineHeaderButton />
         </header>
       </div>
 

@@ -27,3 +27,28 @@ export function readWithLegacyMigration(
     return null;
   }
 }
+
+export type OfflineDisplayState = 'hidden' | 'banner' | 'header_icon';
+
+export function resolveOfflineDisplayState(options: {
+  isOnline: boolean;
+  isBannerDismissed: boolean;
+}): OfflineDisplayState {
+  if (options.isOnline) {
+    return 'hidden';
+  }
+  return options.isBannerDismissed ? 'header_icon' : 'banner';
+}
+
+export function shouldShowFloatingInstallBanner(options: {
+  isInstalled: boolean;
+  isInstallable: boolean;
+  isIOS: boolean;
+  isDismissed: boolean;
+  hasOpenModal: boolean;
+}): boolean {
+  if (options.isInstalled || options.isDismissed || options.hasOpenModal) {
+    return false;
+  }
+  return options.isInstallable || options.isIOS;
+}

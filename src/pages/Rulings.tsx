@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import RulingCard from '../components/RulingCard';
 import rulingsData from '../data/rulings.json';
 import { Ruling } from '../types/quran';
+import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
 
 export default function Rulings() {
   const [searchParams] = useSearchParams();
@@ -35,6 +36,7 @@ export default function Rulings() {
             <h1 className="text-lg font-black text-black dark:text-slate-100 leading-none truncate">الأحكام القرآنية</h1>
             <p className="text-xs text-black/60 dark:text-slate-400 font-medium mt-1 truncate">تشريعات وأحكام من آيات الذكر</p>
           </div>
+          <OfflineHeaderButton />
         </header>
       </div>
 

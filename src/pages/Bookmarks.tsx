@@ -9,6 +9,7 @@ import { getBookmarkRoute } from '../utils/quranRangeUtils';
 import hadithData from '../data/hadith/hadith01.json';
 import { getFavoriteHadithsList } from '../utils/hadithFavorites';
 import { formatHadithContent } from '../utils/textFormatters';
+import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
 
 export default function Bookmarks() {
   const navigate = useNavigate();
@@ -47,6 +48,7 @@ export default function Bookmarks() {
               المحفوظات من القرآن والأحاديث ({totalCount})
             </p>
           </div>
+          <OfflineHeaderButton />
         </header>
       </div>
 

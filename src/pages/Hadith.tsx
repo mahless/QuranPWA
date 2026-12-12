@@ -10,6 +10,7 @@ import { formatHadithContent } from '../utils/textFormatters';
 import HadithExplanationModal from '../components/HadithExplanationModal';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { useScrollLock } from '../hooks/useScrollLock';
+import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
 
 type HadithItem = (typeof hadithData)[number];
 
@@ -117,14 +118,17 @@ export default function Hadith() {
               أصح الأحاديث النبوية المتفق عليها ومفردات الصحيحين
             </p>
           </div>
-          <button 
-            type="button"
-            onClick={() => setShowInfoModal(true)}
-            aria-label="معلومات عن قسم الأحاديث"
-            className="w-10 h-10 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 active:bg-emerald-500/20 transition-colors shrink-0"
-          >
-            <Lightbulb size={20} />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <OfflineHeaderButton />
+            <button 
+              type="button"
+              onClick={() => setShowInfoModal(true)}
+              aria-label="معلومات عن قسم الأحاديث"
+              className="w-10 h-10 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 active:bg-emerald-500/20 transition-colors shrink-0"
+            >
+              <Lightbulb size={20} />
+            </button>
+          </div>
         </header>
       </div>
 

@@ -6,6 +6,7 @@ import StoryCard from '../components/StoryCard';
 import storiesData from '../data/stories.json';
 import { Story } from '../types/quran';
 import { useStore } from '../store/useStore';
+import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
 
 export default function Stories() {
   const navigate = useNavigate();
@@ -61,29 +62,32 @@ export default function Stories() {
                 <p className="text-xs text-black/60 dark:text-slate-400 font-medium truncate">عبر وقصص من كتاب الله</p>
               </div>
             </div>
-            <div className="flex p-1 bg-black/5 dark:bg-white/5 rounded-xl shrink-0">
-              <button
-                onClick={() => { setIsTimeline(false); resetLimit(); }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${
-                  !isTimeline
-                    ? 'bg-white dark:bg-slate-800 text-primary shadow-sm border border-emerald-500/30'
-                    : 'text-black/40 dark:text-slate-500 hover:text-black/60 dark:hover:text-slate-300'
-                }`}
-              >
-                <BookOpen size={14} />
-                <span className="hidden sm:inline">ترتيب </span>تعليمي
-              </button>
-              <button
-                onClick={() => { setIsTimeline(true); resetLimit(); }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${
-                  isTimeline
-                    ? 'bg-white dark:bg-slate-800 text-primary shadow-sm border border-emerald-500/30'
-                    : 'text-black/40 dark:text-slate-500 hover:text-black/60 dark:hover:text-slate-300'
-                }`}
-              >
-                <Clock size={14} />
-                <span className="hidden sm:inline">تسلسل </span>زمني
-              </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex p-1 bg-black/5 dark:bg-white/5 rounded-xl shrink-0">
+                <button
+                  onClick={() => { setIsTimeline(false); resetLimit(); }}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${
+                    !isTimeline
+                      ? 'bg-white dark:bg-slate-800 text-primary shadow-sm border border-emerald-500/30'
+                      : 'text-black/40 dark:text-slate-500 hover:text-black/60 dark:hover:text-slate-300'
+                  }`}
+                >
+                  <BookOpen size={14} />
+                  <span className="hidden sm:inline">ترتيب </span>تعليمي
+                </button>
+                <button
+                  onClick={() => { setIsTimeline(true); resetLimit(); }}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${
+                    isTimeline
+                      ? 'bg-white dark:bg-slate-800 text-primary shadow-sm border border-emerald-500/30'
+                      : 'text-black/40 dark:text-slate-500 hover:text-black/60 dark:hover:text-slate-300'
+                  }`}
+                >
+                  <Clock size={14} />
+                  <span className="hidden sm:inline">تسلسل </span>زمني
+                </button>
+              </div>
+              <OfflineHeaderButton />
             </div>
           </div>
 

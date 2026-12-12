@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import staticTafsirs from '../data/static_tafsirs.json';
 import QuranVerse from '../components/QuranVerse';
 import { formatStoryContent } from '../utils/textFormatters';
+import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
 
 export default function StaticTafsirs() {
   const [searchParams] = useSearchParams();
@@ -50,6 +51,7 @@ export default function StaticTafsirs() {
               مجموعة مختارة من الآيات وتفاسيرها
             </p>
           </div>
+          <OfflineHeaderButton />
         </header>
       </div>
 

@@ -2,7 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { isIOSUserAgent, isStandaloneDisplay, readWithLegacyMigration } from './pwaUtils';
+import {
+  isIOSUserAgent,
+  isStandaloneDisplay,
+  readWithLegacyMigration,
+  resolveOfflineDisplayState,
+  shouldShowFloatingInstallBanner,
+} from './pwaUtils';
 
 function readPngHeader(filePath: string) {
   const buf = fs.readFileSync(filePath);
@@ -85,5 +91,75 @@ test('vercel.json includes security headers, PWA cache rules, and excludes PWA e
   assert.equal(spaRewrite.destination, '/index.html');
   assert.ok(spaRewrite.source.includes('manifest\\.webmanifest'));
   assert.ok(spaRewrite.source.includes('sw\\.js'));
+});
+
+test('resolveOfflineDisplayState toggles cleanly between hidden, bottom banner, and header icon', () => {
+  assert.equal(resolveOfflineDisplayState({ isOnline: true, isBannerDismissed: false }), 'hidden');
+  assert.equal(resolveOfflineDisplayState({ isOnline: true, isBannerDismissed: true }), 'hidden');
+  assert.equal(resolveOfflineDisplayState({ isOnline: false, isBannerDismissed: false }), 'banner');
+  assert.equal(resolveOfflineDisplayState({ isOnline: false, isBannerDismissed: true }), 'header_icon');
+});
+
+test('shouldShowFloatingInstallBanner respects installability, dismissal, installed state, and open modals', () => {
+  assert.equal(
+    shouldShowFloatingInstallBanner({
+      isInstalled: false,
+      isInstallable: true,
+      isIOS: false,
+      isDismissed: false,
+      hasOpenModal: false,
+    }),
+    true
+  );
+  assert.equal(
+    shouldShowFloatingInstallBanner({
+      isInstalled: false,
+      isInstallable: false,
+      isIOS: true,
+      isDismissed: false,
+      hasOpenModal: false,
+    }),
+    true
+  );
+  assert.equal(
+    shouldShowFloatingInstallBanner({
+      isInstalled: true,
+      isInstallable: true,
+      isIOS: false,
+      isDismissed: false,
+      hasOpenModal: false,
+    }),
+    false
+  );
+  assert.equal(
+    shouldShowFloatingInstallBanner({
+      isInstalled: false,
+      isInstallable: true,
+      isIOS: false,
+      isDismissed: true,
+      hasOpenModal: false,
+    }),
+    false
+  );
+  assert.equal(
+    shouldShowFloatingInstallBanner({
+      isInstalled: false,
+      isInstallable: true,
+      isIOS: false,
+      isDismissed: false,
+      hasOpenModal: true,
+    }),
+    false
+  );
+  assert.equal(
+    shouldShowFloatingInstallBanner({
+      isInstalled: false,
+      isInstallable: false,
+      isIOS: false,
+      isDismissed: false,
+      hasOpenModal: false,
+    }),
+    false
+  );
 });
 

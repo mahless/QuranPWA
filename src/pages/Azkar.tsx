@@ -6,6 +6,7 @@ import azkarData from '../data/azkar.json';
 import QuranVerse from '../components/QuranVerse';
 import { getAzkarButtonLabel, getLocalDateKey } from '../utils/arabicUtils';
 import { formatStoryContent } from '../utils/textFormatters';
+import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
 
 type AzkarCategory = 'morning_evening' | 'sleep' | 'waking_up' | 'food' | 'home' | 'washroom' | 'clothing' | 'travel' | 'general' | 'quick';
 
@@ -192,6 +193,7 @@ export default function Azkar() {
                 {header.subtitle}
               </p>
             </div>
+            <OfflineHeaderButton />
           </div>
           
           {selectedCategory === 'quick' && (

@@ -7,6 +7,7 @@ import surahsData from '../data/surahs.json';
 import { Story } from '../types/quran';
 import { useStore } from '../store/useStore';
 import { formatPeaceBeUponHim, formatStoryContent } from '../utils/textFormatters';
+import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
 
 export default function StoryDetails() {
   const { id } = useParams();
@@ -33,7 +34,9 @@ export default function StoryDetails() {
             <ArrowRight size={20} />
           </button>
           <h1 className="text-lg font-black text-black dark:text-slate-100">تفاصيل القصة</h1>
-          <div className="w-10" /> {/* Spacer for symmetry */}
+          <div className="w-10 flex items-center justify-end shrink-0">
+            <OfflineHeaderButton />
+          </div>
         </nav>
       </div>
 

@@ -5,7 +5,9 @@ import BottomNav from './components/BottomNav';
 import ScrollToTop from './components/ScrollToTop';
 import HistoryGuard from './components/HistoryGuard';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import { useStore } from './store/useStore';
+import { syncOfflineAssets } from './utils/offlineCache';
 
 let devReloadScheduled = false;
 const devImporters: Array<() => Promise<unknown>> = [];
@@ -248,6 +250,25 @@ function AppContent() {
   }, [resetModalCount]);
 
   React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const handleOnlineSync = () => {
+      if (navigator.onLine) {
+        void syncOfflineAssets({ reason: 'online' });
+      }
+    };
+
+    if (navigator.onLine) {
+      void syncOfflineAssets({ reason: 'startup' });
+    }
+
+    window.addEventListener('online', handleOnlineSync);
+    return () => {
+      window.removeEventListener('online', handleOnlineSync);
+    };
+  }, []);
+
+  React.useEffect(() => {
     if (!import.meta.env.DEV) return;
 
     let cancelled = false;
@@ -320,6 +341,7 @@ function AppContent() {
         </Suspense>
       </RouteErrorBoundary>
       <OfflineIndicator />
+      <PWAInstallButton variant="floating" />
       <BottomNav />
 
       {/* Bottom safe area background (to ensure area below nav is solid) */}

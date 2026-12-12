@@ -6,6 +6,7 @@ import prophetData from '../data/prophet_muhammad.json';
 import surahsData from '../data/surahs.json';
 import QuranVerse from '../components/QuranVerse';
 import { formatStoryContent } from '../utils/textFormatters';
+import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
 
 export default function ProphetMuhammad() {
   const [searchParams] = useSearchParams();
@@ -62,8 +63,11 @@ export default function ProphetMuhammad() {
               </p>
             </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-indigo-500/10 flex items-center justify-center shrink-0 border border-indigo-500/10 overflow-hidden">
-            <img src="/icons/hadith_icon.png" alt="سيرة النبي ﷺ" className="w-8 h-8 object-contain drop-shadow-sm" />
+          <div className="flex items-center gap-1.5 shrink-0">
+            <OfflineHeaderButton />
+            <div className="w-10 h-10 rounded-xl bg-indigo-500/10 flex items-center justify-center shrink-0 border border-indigo-500/10 overflow-hidden">
+              <img src="/icons/hadith_icon.png" alt="سيرة النبي ﷺ" className="w-8 h-8 object-contain drop-shadow-sm" />
+            </div>
           </div>
         </header>
       </div>

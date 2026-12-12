@@ -5,6 +5,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import ruqyahData from '../data/ruqyah.json';
 import QuranVerse from '../components/QuranVerse';
 import { formatPeaceBeUponHim } from '../utils/textFormatters';
+import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
 
 interface RuqyahItem {
   id: string;
@@ -48,8 +49,11 @@ export default function Ruqyah() {
                 <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold leading-none truncate max-w-full">تحصين وشفاء</p>
               </div>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-              <ShieldCheck size={20} />
+            <div className="flex items-center gap-1.5 shrink-0">
+              <OfflineHeaderButton />
+              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                <ShieldCheck size={20} />
+              </div>
             </div>
         </nav>
       </div>

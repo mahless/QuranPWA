@@ -24,6 +24,7 @@ import VerseExplanationModal from '../components/VerseExplanationModal';
 import { resolveVerseSurahName, formatJuzLabel, isAyahInVerseRanges } from '../utils/arabicUtils';
 import { isJuz30FullPage, resolveSurahRange, JUZ_30_NUMBER, JUZ_30_START_SURAH } from '../utils/quranRangeUtils';
 import { getGlobalVerseIndex, getNextWirdRange, getWirdPortionOption, TOTAL_VERSES } from '../utils/wirdUtils';
+import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
 
 export default function SurahDetails() {
   const { id } = useParams();
@@ -537,7 +538,8 @@ export default function SurahDetails() {
                 </div>
               </div>
 
-              <div className="flex gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <OfflineHeaderButton />
                 <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-xl p-1 gap-1">
                   <button
                     onClick={() => setIsSearchOpen(!isSearchOpen)}

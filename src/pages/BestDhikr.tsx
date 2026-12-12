@@ -3,6 +3,7 @@ import { ArrowRight, Sun, Moon, Sunrise, Utensils, Home, Droplets, Shirt, Plane,
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import azkarData from '../data/azkar.json';
+import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
 
 export default function BestDhikr() {
   const categories = [
@@ -96,6 +97,7 @@ export default function BestDhikr() {
               بذكر الله تطمئن القلوب
             </p>
           </div>
+          <OfflineHeaderButton />
         </header>
       </div>
 

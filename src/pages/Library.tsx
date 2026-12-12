@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen, Sparkles, Scale, ShieldCheck, ScrollText } from '
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { goToHomeRoot } from '../utils/backNavigationGuard';
+import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
 
 export default function Library() {
   const navigate = useNavigate();
@@ -30,6 +31,7 @@ export default function Library() {
               من أصح المصادر
             </p>
           </div>
+          <OfflineHeaderButton />
         </header>
       </div>
 

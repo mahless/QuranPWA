@@ -6,6 +6,7 @@ import dailyData from '../data/daily_data.json';
 import { FormattedQuranText } from '../components/FormattedQuranText';
 import { AyahSeparator, formatStoryContent } from '../utils/textFormatters';
 import { getLocalDateKey } from '../utils/arabicUtils';
+import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
 
 interface MessageContent {
   verse: string;
@@ -143,7 +144,9 @@ export default function HeartMessagePage() {
             <h1 className="text-lg font-black text-slate-800 dark:text-white leading-none">رسالة لقلبك</h1>
             <p className="text-[11px] text-black/55 dark:text-slate-400 font-medium mt-1">نفحة قرآنية وذكر يطمئن به قلبك</p>
           </div>
-          <div className="w-10" aria-hidden="true" />
+          <div className="w-10 flex items-center justify-end shrink-0">
+            <OfflineHeaderButton />
+          </div>
         </header>
       </div>
 

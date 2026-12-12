@@ -9,6 +9,7 @@ import { useStore } from '../store/useStore';
 import { normalizeArabic, formatJuzLabel } from '../utils/arabicUtils';
 import { getJuzRoute } from '../utils/quranRangeUtils';
 import AyahNumber from '../components/AyahNumber';
+import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
 import { Link, useSearchParams } from 'react-router-dom';
 
 export default function Surahs() {
@@ -54,6 +55,7 @@ export default function Surahs() {
               className="w-full bg-slate-100/50 dark:bg-slate-800/50 py-2 pr-9 pl-3 rounded-xl text-lg focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all border border-transparent focus:bg-white dark:focus:bg-slate-800 dark:text-slate-100"
             />
           </div>
+          <OfflineHeaderButton />
         </header>
       </div>
 

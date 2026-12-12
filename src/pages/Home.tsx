@@ -5,7 +5,7 @@ import { ScrollText, Sparkles, Library, Heart, Quote } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import storiesData from '../data/stories.json';
 import VerseExplanationModal from '../components/VerseExplanationModal';
-import { PWAInstallButton } from '../components/PWAInstallButton';
+import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
 import QuranVerse from '../components/QuranVerse';
 import { getDailyFeaturedStories, getDailyRotatedStaticVerse, getLocalDateKey, resolveVerseSurahName } from '../utils/arabicUtils';
 import { formatPeaceBeUponHim, formatStoryContent, formatHadithContent } from '../utils/textFormatters';
@@ -146,7 +146,7 @@ export default function Home() {
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <PWAInstallButton variant="compact" />
+            <OfflineHeaderButton />
           </div>
         </header>
       </div>
