@@ -166,6 +166,18 @@
     font-feature-settings: "liga" on, "calt" on, "cv01" on, "locl" on;
   }
 
+  .hadith-text {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    @apply leading-relaxed text-justify;
+    text-justify: inter-word;
+    text-align-last: center;
+    max-width: 100%;
+    overflow-wrap: break-word;
+  }
+
   /* Add subtle breathing room before Quranic stop marks without touching preceding tashkeel */
   .quran-stop-mark {
     display: inline;

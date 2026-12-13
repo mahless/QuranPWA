@@ -150,8 +150,8 @@ const renderQuranQuoteSpan = (
 
 /**
  * Formats full prose text containing `{...}` Quranic quotes and `(عليه السلام)` markers:
- * renders Quranic quotes in the offline KFGQPC UthmanTaha Mushaf font inside ornate
- * `﴿ ... ﴾` brackets with proper Wide Kaf, Iqlab, and stop-mark spacing.
+ * renders Quranic quotes in the offline KFGQPC Hafs V3.0 Mushaf font inside ornate
+ * `﴿ ... ﴾` brackets with proper Kaf, Iqlab, and stop-mark spacing.
  */
 export const formatStoryContent = (
   text: string | undefined,
@@ -180,7 +180,7 @@ export const formatStoryContent = (
 
 /**
  * Formats hadith texts containing ornate `﴿...﴾` Quranic citations so embedded
- * ayahs render cleanly in UthmanTaha with stop-mark spacing, AyahSeparator, and highlight.
+ * ayahs render cleanly in KFGQPC Hafs V3.0 with stop-mark spacing, AyahSeparator, and highlight.
  */
 export const formatHadithContent = (
   text: string | undefined,

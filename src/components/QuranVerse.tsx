@@ -12,7 +12,7 @@ interface QuranVerseProps {
 
 /**
  * QuranVerse component for displaying Quranic text with the correct font and styling.
- * It uses the 'quran-text' class defined in index.css which points to the Uthman Taha font.
+ * It uses the 'quran-text' class defined in index.css which points to the KFGQPC Hafs V3.0 font.
  */
 const QuranVerse = memo(({ text, number, className = "", center = false }: QuranVerseProps) => {
   return (

@@ -288,7 +288,7 @@ export default function Hadith() {
                       </h3>
                     </div>
                     
-                    <p className="quran-text !text-2xl !leading-relaxed text-slate-800 dark:text-slate-100 py-2">
+                    <p className="hadith-text text-xl sm:text-[22px] font-medium text-slate-800 dark:text-slate-100 py-2">
                       {formatHadithContent(h.hadith)}
                     </p>
 

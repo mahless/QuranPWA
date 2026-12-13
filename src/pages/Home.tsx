@@ -38,7 +38,7 @@ export default function Home() {
   const [isHadithExplanationOpen, setIsHadithExplanationOpen] = useState(false);
   const [isDevModalOpen, setIsDevModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'ayah' | 'hadith'>('ayah');
-  const [dailyVerseText, setDailyVerseText] = useState("إِنَّ هَٰذَا ٱلْقُرْءَانَ يَهْدِى لِلَّتِى هِىَ أَقْوَمُ");
+  const [dailyVerseText, setDailyVerseText] = useState("إِنَّ هَٰذَا ٱلۡقُرۡءَانَ يَهۡدِي لِلَّتِي هِيَ أَقۡوَمُ");
   const [dateKey, setDateKey] = useState(() => getLocalDateKey());
   const [wordMeaningsData, setWordMeaningsData] = useState<Record<string, { w: string; m: string }[]>>({});
   const { favoriteHadiths, toggleFavoriteHadith } = useStore();
@@ -236,7 +236,7 @@ export default function Home() {
                     <Quote size={14} className="text-emerald-500" />
                     <span className="text-xs font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest">{dailyHadith.book}</span>
                   </div>
-                  <p className="quran-text !text-[22px] !leading-relaxed text-slate-800 dark:text-slate-100 text-center px-2">
+                  <p className="hadith-text !text-[19px] sm:!text-[21px] font-medium text-slate-800 dark:text-slate-100 text-center px-2">
                     {formatHadithContent(dailyHadith.hadith)}
                   </p>
                   <div className="flex items-center justify-between w-full mt-4 px-1 gap-2">

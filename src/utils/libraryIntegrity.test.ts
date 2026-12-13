@@ -11,6 +11,7 @@ import rulingsData from '../data/rulings.json';
 import dailyData from '../data/daily_data.json';
 import wordMeaningsSeraj from '../data/word_meanings_seraj.json';
 import tafsirMuyassar from '../data/tafsir_muyassar.json';
+import hadithData from '../data/hadith/hadith01.json';
 import { isAyahInVerseRanges } from './arabicUtils';
 
 const dataDir = path.resolve(process.cwd(), 'src/data');
@@ -266,3 +267,63 @@ test('daily_data.json, static_tafsirs.json, rulings.json, tafsir_muyassar.json, 
     }
   }
 });
+
+test('hadith01.json embedded Quranic citations in chapters, matn, and explanations match Rasm Uthmani V3.0 verbatim', () => {
+  const cleanJoin = (verses: string[]) =>
+    verses.join(' * ').replace(/\u06DE/g, '').replace(/(^|\s)([\u0621-\u064A\u0671])\u0651/g, '$1$2');
+  const allRaw = Object.values(quranBySurah).map((v) => v.join(' * '));
+  const allClean = Object.values(quranBySurah).map(cleanJoin);
+
+  const matchesSurahStrict = (segment: string) => {
+    const cleanSeg = segment.replace(/\u06DE/g, '').trim();
+    return (
+      allRaw.some((s) => s.includes(segment)) ||
+      allClean.some((s) => s.includes(cleanSeg))
+    );
+  };
+
+  for (const h of hadithData as Array<{ id: number; chapter: string; hadith: string; explanation?: string }>) {
+    for (const field of [h.chapter, h.hadith]) {
+      for (const match of field.matchAll(/﴿([^﴾]+)﴾/g)) {
+        for (const part of match[1].split('*').map((s) => s.trim()).filter(Boolean)) {
+          assert.ok(
+            matchesSurahStrict(part),
+            `Hadith #${h.id} ornate quote mismatch with V3.0 Mushaf: ${part}`
+          );
+        }
+      }
+    }
+
+    const exp = h.explanation ?? '';
+    assert.equal(
+      exp.includes('﴿'),
+      false,
+      `Hadith #${h.id} explanation must use braced {quote} syntax for V3.0 styling`
+    );
+    for (const match of exp.matchAll(/\{([^}]+)\}/g)) {
+      for (const part of match[1].split('*').map((s) => s.trim()).filter(Boolean)) {
+        assert.ok(
+          matchesSurahStrict(part),
+          `Hadith #${h.id} explanation quote mismatch with V3.0 Mushaf: ${part}`
+        );
+      }
+    }
+  }
+});
+
+test('Hadith and Dua prose containers never apply Mushaf quran-text/quran-name font classes directly', () => {
+  const pagesDir = path.resolve(process.cwd(), 'src/pages');
+  const checks = [
+    { file: 'Hadith.tsx', forbidden: /className="[^"]*\bquran-(?:text|name)\b[^"]*"[^>]*>\s*\{formatHadithContent/ },
+    { file: 'Home.tsx', forbidden: /className="[^"]*\bquran-(?:text|name)\b[^"]*"[^>]*>\s*\{formatHadithContent\(dailyHadith/ },
+    { file: 'Bookmarks.tsx', forbidden: /className="[^"]*\bquran-(?:text|name)\b[^"]*"[^>]*>\s*\{formatHadithContent\(h\.hadith/ },
+    { file: 'QuranWird.tsx', forbidden: /className="[^"]*\bquran-(?:text|name)\b[^"]*"[^>]*>\s*"اللَّهُمَّ/ },
+  ];
+
+  for (const { file, forbidden } of checks) {
+    const content = fs.readFileSync(path.join(pagesDir, file), 'utf8');
+    assert.equal(forbidden.test(content), false, `${file} applies Mushaf font to non-Quran prose`);
+  }
+});
+
+

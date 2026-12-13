@@ -195,7 +195,7 @@ export default function Bookmarks() {
                   <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300 leading-normal">
                     {formatHadithContent(h.chapter, { inheritFontSize: false, compact: true })}
                   </h3>
-                  <p className="quran-text !text-lg !leading-relaxed text-slate-800 dark:text-slate-100 line-clamp-4">
+                  <p className="hadith-text !text-base sm:!text-lg font-medium text-slate-800 dark:text-slate-100 line-clamp-4">
                     {formatHadithContent(h.hadith, { compact: true })}
                   </p>
                 </Link>
