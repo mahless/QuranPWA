@@ -212,7 +212,7 @@ export default function Home() {
             >
               {activeTab === 'ayah' ? (
                 <div className="flex flex-col items-center w-full">
-                  <QuranVerse text={dailyVerseText} center className="!my-0 !text-[26px] !leading-[2.1]" />
+                  <QuranVerse text={dailyVerseText} center className="!my-0 !text-[26px] !leading-[1.72]" />
                   <div className="flex items-center gap-2 w-full mt-2 px-1 overflow-hidden">
                     <div className="flex items-center gap-1.5 shrink-0 text-black/60 dark:text-slate-400 quran-name">
                       <p className="text-base mt-0.5">

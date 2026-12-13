@@ -22,7 +22,7 @@ function normalizeForQuoteCheck(s: string): string {
   return s
     .replace(/\u06E5/g, 'و')
     .replace(/\u06E6/g, 'ي')
-    .replace(/[\uFEFF\u200B-\u200F\u2060\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640*]/g, '')
+    .replace(/[\uFEFF\u200B-\u200F\u2060\u0610-\u061A\u064B-\u065F\u08F0-\u08F2\u0670\u06D6-\u06ED\u0640*]/g, '')
     .replace(/[أإآٱٲٳٵاىؤئء]/g, '')
     .replace(/ة/g, 'ت')
     .replace(/ص/g, 'س')
@@ -36,7 +36,7 @@ function normalizeConsonantalLight(s: string): string {
   return s
     .replace(/\u06E5/g, 'و')
     .replace(/\u06E6/g, 'ي')
-    .replace(/[\uFEFF\u200B-\u200F\u2060\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640*]/g, '')
+    .replace(/[\uFEFF\u200B-\u200F\u2060\u0610-\u061A\u064B-\u065F\u08F0-\u08F2\u0670\u06D6-\u06ED\u0640*]/g, '')
     .replace(/[أإآٱٲٳٵ]/g, 'ا')
     .replace(/ى/g, 'ي')
     .replace(/\s+/g, '');
@@ -180,17 +180,17 @@ test('every braced {Quran quote} in stories matches authentic verses in strict R
     );
   };
 
-  // Regression guards for exact KFGQPC V2.2 Rasm Uthmani quotes
+  // Regression guards for exact KFGQPC V3.0 Rasm Uthmani quotes
   hasUthmaniQuote('samiri_calf', '{فَإِنَّ لَكَ فِي ٱلۡحَيَوٰةِ أَن تَقُولَ لَا مِسَاسَ}');
   hasUthmaniQuote('people_madyan', '{وَيَٰقَوۡمِ أَوۡفُواْ ٱلۡمِكۡيَالَ وَٱلۡمِيزَانَ بِٱلۡقِسۡطِۖ وَلَا تَبۡخَسُواْ ٱلنَّاسَ أَشۡيَآءَهُمۡ}');
   hasUthmaniQuote('people_madyan', '{أَصَلَوٰتُكَ تَأۡمُرُكَ');
   hasUthmaniQuote('harun', '{ٱخۡلُفۡنِي فِي قَوۡمِي وَأَصۡلِحۡ وَلَا تَتَّبِعۡ سَبِيلَ ٱلۡمُفۡسِدِينَ}');
-  hasUthmaniQuote('queen_sheba_throne', '{ٱلَّذِي عِندَهُۥ عِلۡمٞ مِّنَ ٱلۡكِتَٰبِ}');
+  hasUthmaniQuote('queen_sheba_throne', '{ٱلَّذِي عِندَهُۥ عِلۡمࣱ مِّنَ ٱلۡكِتَٰبِ}');
   hasUthmaniQuote('adam', '{أَتَجۡعَلُ فِيهَا مَن يُفۡسِدُ فِيهَا وَيَسۡفِكُ ٱلدِّمَآءَ وَنَحۡنُ نُسَبِّحُ بِحَمۡدِكَ وَنُقَدِّسُ لَكَ}');
   hasUthmaniQuote('ibrahim', '{بَلۡ فَعَلَهُۥ كَبِيرُهُمۡ هَٰذَا فَسۡـَٔلُوهُمۡ إِن كَانُواْ يَنطِقُونَ}');
-  hasUthmaniQuote('lot', '{لَقَدۡ عَلِمۡتَ مَا لَنَا فِي بَنَاتِكَ مِنۡ حَقّٖ وَإِنَّكَ لَتَعۡلَمُ مَا نُرِيدُ}');
+  hasUthmaniQuote('lot', '{لَقَدۡ عَلِمۡتَ مَا لَنَا فِي بَنَاتِكَ مِنۡ حَقࣲّ وَإِنَّكَ لَتَعۡلَمُ مَا نُرِيدُ}');
   hasUthmaniQuote('ishaq', '{كَذَٰلِكِ قَالَ رَبُّكِۖ إِنَّهُۥ هُوَ ٱلۡحَكِيمُ ٱلۡعَلِيمُ}');
-  hasUthmaniQuote('yusuf', '{رَبِّ قَدۡ ءَاتَيۡتَنِي مِنَ ٱلۡمُلۡكِ وَعَلَّمۡتَنِي مِن تَأۡوِيلِ ٱلۡأَحَادِيثِۚ فَاطِرَ ٱلسَّمَٰوَٰتِ وَٱلۡأَرۡضِ أَنتَ وَلِيِّۦ فِي ٱلدُّنۡيَا وَٱلۡأٓخِرَةِۖ تَوَفَّنِي مُسۡلِمٗا وَأَلۡحِقۡنِي بِٱلصَّٰلِحِينَ}');
+  hasUthmaniQuote('yusuf', '{رَبِّ قَدۡ ءَاتَيۡتَنِي مِنَ ٱلۡمُلۡكِ وَعَلَّمۡتَنِي مِن تَأۡوِيلِ ٱلۡأَحَادِيثِۚ فَاطِرَ ٱلسَّمَٰوَٰتِ وَٱلۡأَرۡضِ أَنتَ وَلِيِّۦ فِي ٱلدُّنۡيَا وَٱلۡأٓخِرَةِۖ تَوَفَّنِي مُسۡلِمࣰا وَأَلۡحِقۡنِي بِٱلصَّٰلِحِينَ}');
 
   const lot = storiesData.find((s) => s.id === 'lot');
   assert.ok(lot?.references.some((r) => r.surah === 'النمل' && r.verses.includes('56')));

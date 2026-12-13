@@ -95,7 +95,7 @@ export default function Ruqyah() {
 
               <div className="bg-black/5 dark:bg-white/5 rounded-2xl p-5 border border-black/5 dark:border-white/5 relative mb-4">
                 {item.type === 'quran' ? (
-                  <QuranVerse text={item.text} className="!my-0 !text-[24px] !leading-[2.1] text-slate-800 dark:text-slate-200" />
+                  <QuranVerse text={item.text} className="!my-0 !text-[24px] !leading-[1.72] text-slate-800 dark:text-slate-200" />
                 ) : (
                   <p className="text-lg text-black/80 dark:text-slate-300 leading-normal font-black text-center">
                     {formatPeaceBeUponHim(item.text)}

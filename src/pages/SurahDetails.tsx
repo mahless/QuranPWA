@@ -661,7 +661,7 @@ export default function SurahDetails() {
             className="glass px-2 py-8 rounded-3xl card-shadow mb-4 text-center overflow-x-clip"
           >
             <div 
-              className="quran-text leading-[2.1] space-x-reverse"
+              className="quran-text leading-[1.72] space-x-reverse"
               style={{ 
                 fontSize: `${fontSize}px`
               }}
@@ -725,7 +725,7 @@ export default function SurahDetails() {
                       style={{ fontSize: `min(${fontSize}px, 11vw)`, maxWidth: '100%' }}
                     >
                       <FormattedQuranText text={verses.find(v => v.surahId === 1 && v.number === 1)?.text || ''} />
-                      <span className="font-['Amiri',serif] mx-2 !text-primary dark:!text-emerald-400 opacity-90 relative inline-block drop-shadow-sm align-middle translate-y-[-2px]">{'\u06DD'}١</span>
+                      <span className="font-['UthmanicHafs',serif] mx-2 !text-primary dark:!text-emerald-400 opacity-90 relative inline-block drop-shadow-sm align-middle translate-y-[-2px]">{'\u06DD'}١</span>
                     </span>
                   ) : (
                     <span

@@ -10,14 +10,18 @@ export const normalizeArabic = (text: string): string => {
     .toLowerCase()
     // Remove BOM
     .replace(/\uFEFF/g, '')
-    // Remove standard & extended KFGQPC V2.2 diacritics/tashkeel (U+064B - U+065F, including ٞ ٖ ٗ ٕ ٓ ٔ)
-    .replace(/[\u064B-\u065F]/g, '')
-    // Convert superscript alef (U+0670) to regular alef — it represents a real letter in Quranic text
-    .replace(/\u0670/g, 'ا')
+    // Remove standard & extended KFGQPC V3.0 diacritics/tashkeel (U+064B - U+065F, U+08F0 - U+08F2)
+    .replace(/[\u064B-\u065F\u08F0-\u08F2]/g, '')
     // Remove Quranic annotation signs (U+06D6 - U+06ED): stop marks, sajdah, V2.2 sukun ۡ, etc.
     .replace(/[\u06D6-\u06ED]/g, '')
     // Remove tatweel (kashida)
     .replace(/\u0640/g, '')
+    // Word-final Alif Maksura carrying superscript Alef (e.g. مُوسَىٰ، عَلَىٰ، إِلَىٰ) represents bare ى
+    .replace(/\u0649\u0670(?=\s|$)/g, '\u0649')
+    // Mid-word Alif Maksura carrying superscript Alef (e.g. التَّوْرَىٰةَ، مَجْرٜىٰهَا) represents ا
+    .replace(/\u0649\u0670/g, 'ا')
+    // Convert remaining superscript alef (U+0670) to regular alef — it represents a real letter in Quranic text
+    .replace(/\u0670/g, 'ا')
     // Normalize Alef Wasla (ٱ U+0671) to bare Alef (ا)
     .replace(/\u0671/g, 'ا')
     // Normalize Alef variations (أ, إ, آ) to bare Alef (ا)
@@ -36,11 +40,11 @@ export const normalizeArabic = (text: string): string => {
  */
 export const removeTashkeel = (text: string): string => {
   if (!text) return '';
-  return text.replace(/[\u064B-\u065F]/g, '');
+  return text.replace(/[\u064B-\u065F\u08F0-\u08F2]/g, '');
 };
 
 /**
- * Formats Quranic text for display with official KFGQPC UthmanicHafs V2.2 font:
+ * Formats Quranic text for display with official KFGQPC Hafs V3.0 font:
  * strips BOM and legacy mid-verse sequential-tanween U+06E2 unless followed by Baa (ب),
  * while preserving genuine end-of-ayah Iqlab (e.g. أَحَدُۢ) and native standard Kaf (ك).
  */
@@ -75,7 +79,7 @@ export const formatQuranText = (text: string): string => {
     // Handle Fathatan/Fatha + trailing silent Alif/Alif Maksura before Baa (e.g. لَنَسۡفَعَۢا بِٱلنَّاصِيَةِ)
     const prevChar = offset > 0 ? originalString[offset - 1] : '';
     if (
-      (prevChar === '\u064B' || prevChar === '\u064E') &&
+      (prevChar === '\u064B' || prevChar === '\u064E' || prevChar === '\u08F0') &&
       (nextLetter === '\u0627' || nextLetter === '\u0649') &&
       (nextIndex + 1 >= originalString.length || /[\s\u06D6-\u06DB]/.test(originalString[nextIndex + 1]))
     ) {

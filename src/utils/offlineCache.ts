@@ -1,4 +1,4 @@
-export const OFFLINE_CACHE_NAME = 'offline-assets-v1';
+export const OFFLINE_CACHE_NAME = 'offline-assets-v3';
 
 export const CRITICAL_OFFLINE_ASSETS = [
   '/',
@@ -15,8 +15,8 @@ export const CRITICAL_OFFLINE_ASSETS = [
   '/images/quran_rehal.png',
   '/fonts/Cairo-Regular.woff2',
   '/fonts/JannaLT-Regular.ttf',
-  '/fonts/KFGQPC_Uthman_Taha_Naskh.woff2',
   '/fonts/UthmanicHafs_V22.ttf',
+  '/fonts/KFGQPC_Hafs_V30.ttf',
 ] as const;
 
 export type OfflineSyncReason = 'install' | 'online' | 'startup';
@@ -112,7 +112,7 @@ async function warmCriticalAssetsDirectly(urls: readonly string[], force: boolea
     const urlsToFetch = await findMissingCacheUrls(
       urls,
       async (url) => {
-        const match = await window.caches.match(url, { ignoreSearch: true });
+        const match = await cache.match(url, { ignoreSearch: true });
         return Boolean(match);
       },
       force
@@ -148,6 +148,7 @@ async function warmCriticalAssetsDirectly(urls: readonly string[], force: boolea
 }
 
 let inFlightSync: Promise<OfflineSyncResult> | null = null;
+const OFFLINE_VERSION_STORAGE_KEY = 'offline_assets_version';
 
 export async function syncOfflineAssets(options: {
   reason: OfflineSyncReason;
@@ -158,12 +159,20 @@ export async function syncOfflineAssets(options: {
     return { syncedCount: 0, totalChecked: 0, skippedOffline: true };
   }
 
-  if (inFlightSync && !options.force) {
+  let versionUpgraded = false;
+  try {
+    versionUpgraded = localStorage.getItem(OFFLINE_VERSION_STORAGE_KEY) !== OFFLINE_CACHE_NAME;
+  } catch {
+    versionUpgraded = false;
+  }
+
+  const force = Boolean(options.force) || versionUpgraded;
+
+  if (inFlightSync && !force) {
     return inFlightSync;
   }
 
   const targetUrls = dedupeOfflineUrls(options.urls ?? CRITICAL_OFFLINE_ASSETS);
-  const force = Boolean(options.force);
 
   const run = async (): Promise<OfflineSyncResult> => {
     try {
@@ -178,6 +187,12 @@ export async function syncOfflineAssets(options: {
       warmAssetsViaServiceWorker(targetUrls, force),
       warmCriticalAssetsDirectly(targetUrls, force),
     ]);
+
+    try {
+      localStorage.setItem(OFFLINE_VERSION_STORAGE_KEY, OFFLINE_CACHE_NAME);
+    } catch {
+      // Ignore localStorage restrictions
+    }
 
     return {
       syncedCount: Math.max(swSynced, clientSynced),

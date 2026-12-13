@@ -85,7 +85,7 @@ export default function VerseExplanationModal({
               <div className="space-y-6">
                 {verseText && (
                   <div className="p-4 rounded-2xl bg-emerald-500/5 dark:bg-emerald-500/10 border border-emerald-500/15 text-center">
-                    <p className="quran-text-center text-2xl leading-[2.1] text-slate-900 dark:text-emerald-50">
+                    <p className="quran-text-center text-2xl leading-[1.72] text-slate-900 dark:text-emerald-50">
                       <FormattedQuranText text={verseText} />
                     </p>
                   </div>

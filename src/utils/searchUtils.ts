@@ -19,6 +19,7 @@ const UTHMANI_QUERY_VARIANTS: Array<[string, string]> = [
   ['حياه', 'حيواه'],
   ['سموات', 'سماوات'],
   ['سلطن', 'سلطان'],
+  ['مجراها', 'مجريها'],
 ];
 
 const expandWordVariants = (word: string): string[] => {

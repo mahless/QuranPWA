@@ -76,13 +76,13 @@ test('getDailyRotatedStaticVerse rotates incrementally across days', () => {
   assert.equal(d1.id, d4.id);
 });
 
-test('formatQuranText preserves V2.2 Iqlab (including ayah-end), keeps native Kaf, and strips BOM / mid-verse non-Iqlab U+06E2', () => {
+test('formatQuranText preserves V3.0 Iqlab (including ayah-end), keeps native Kaf, and strips BOM / mid-verse non-Iqlab U+06E2', () => {
   // Strips BOM
   assert.equal(formatQuranText('\uFEFFبِسۡمِ ٱللَّهِ').includes('\uFEFF'), false);
 
-  // Keeps native Kaf (\u0643) rather than replacing with broken U+06AA in UthmanicHafs_V22
-  assert.equal(formatQuranText('كِتَٰبٞ').includes('\u06AA'), false);
-  assert.equal(formatQuranText('كِتَٰبٞ').includes('\u0643'), true);
+  // Keeps native Kaf (\u0643) rather than replacing with broken U+06AA in KFGQPC_Hafs_V30
+  assert.equal(formatQuranText('كِتَٰبࣱ').includes('\u06AA'), false);
+  assert.equal(formatQuranText('كِتَٰبࣱ').includes('\u0643'), true);
 
   // Keeps Iqlab before Baa (same word, cross-word Noon, cross-word Tanween, ayah-end V2.2 Iqlab)
   assert.equal(formatQuranText('أَنۢبِـُٔونِي').includes('\u06E2'), true);
@@ -99,7 +99,7 @@ test('formatQuranText preserves V2.2 Iqlab (including ayah-end), keeps native Ka
   assert.equal(formatQuranText('ظُلُمَٰتٍۢ لَّا').includes('\u06E2'), false);
 });
 
-test('all 6236 ayahs match exact KFGQPC Medina Mushaf V2.2 waqf marks (including 7:35 without لا) and search normalizes V2.2 marks', () => {
+test('all 6236 ayahs match exact KFGQPC Medina Mushaf V3.0 waqf marks (including 7:35 without لا) and search normalizes V3.0 marks', () => {
   const waqfCounts: Record<string, number> = {
     '\u06D6': 0,
     '\u06D7': 0,
@@ -108,6 +108,7 @@ test('all 6236 ayahs match exact KFGQPC Medina Mushaf V2.2 waqf marks (including
     '\u06DA': 0,
     '\u06DB': 0,
     '\u06DC': 0,
+    '\u06E3': 0,
   };
 
   for (const meta of surahsData) {
@@ -128,7 +129,8 @@ test('all 6236 ayahs match exact KFGQPC Medina Mushaf V2.2 waqf marks (including
     '\u06D9': 0,    // لا (removed in latest Medina Mushaf)
     '\u06DA': 2083, // ج
     '\u06DB': 6,    // تعانق الوقف
-    '\u06DC': 8,    // س (السكت والسين الصغيرة)
+    '\u06DC': 7,    // س (السكت والسين العلوية)
+    '\u06E3': 1,    // السين السفلية (المصيطرون 52:37)
   });
 
   // Verify Surah Al-A'raf 7:35 specifically has zero stop marks (no لا after ءَايَٰتِي)
@@ -136,14 +138,23 @@ test('all 6236 ayahs match exact KFGQPC Medina Mushaf V2.2 waqf marks (including
   const ayah7_35: string = surah7.verse.verse_35;
   assert.equal(/[\u06D6-\u06DC]/.test(ayah7_35), false);
 
-  // Verify Al-Haqqah 69:28 includes Saktah (\u06DC)
+  // Verify Al-Haqqah 69:28 includes Saktah (\u06DC), Hud 11:41 includes V3.0 Imalah (\u065C), At-Tur 52:37 includes low Seen (\u06E3)
   const surah69 = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'src/data/quran/surah_69.json'), 'utf8'));
   assert.equal(surah69.verse.verse_28.includes('\u06DC'), true);
+  const surah11 = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'src/data/quran/surah_11.json'), 'utf8'));
+  assert.equal(surah11.verse.verse_41.includes('\u065C'), true);
+  const surah52 = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'src/data/quran/surah_52.json'), 'utf8'));
+  assert.equal(surah52.verse.verse_37.includes('\u06E3'), true);
 
-  // Verify normalizeArabic strips KFGQPC V2.2 marks cleanly for search
-  assert.equal(normalizeArabic('رُسُلٞ مِّنكُمۡ'), 'رسل منكم');
+  // Verify normalizeArabic strips KFGQPC V3.0 open-tanween and extended marks cleanly for search
+  assert.equal(normalizeArabic('رُسُلࣱ مِّنكُمۡ'), 'رسل منكم');
+  assert.equal(normalizeArabic('عَلِيمࣰا حَكِيمࣰا'), 'عليما حكيما');
+  assert.equal(normalizeArabic('فِي ظُلُلࣲ مِّنَ'), 'في ظلل من');
   assert.equal(normalizeArabic('بِٱلۡأٓخِرَةِ'), 'بالاخره');
   assert.equal(normalizeArabic('مَالِيَهۡۜ'), 'ماليه');
+  assert.equal(normalizeArabic('مَجۡرٜىٰهَا'), 'مجراها');
+  assert.equal(normalizeArabic('مُوسَىٰ إِلَىٰ'), 'موسي الي');
+  assert.equal(normalizeArabic('ٱلتَّوۡرَىٰةَ'), 'التوراه');
 });
 
 test('all 114 surahs and 6236 ayahs are intact with no BOM or missing verses', () => {

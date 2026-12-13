@@ -1,7 +1,7 @@
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 
-const OFFLINE_FALLBACK_CACHE = 'offline-assets-v1';
+const OFFLINE_FALLBACK_CACHE = 'offline-assets-v3';
 
 interface ManifestEntry {
   url: string;
@@ -128,20 +128,27 @@ async function warmAllManifestAndStaticAssets(extraUrls: string[] = [], force = 
   return syncedCount;
 }
 
-sw.addEventListener('install', () => {
-  void sw.skipWaiting();
+sw.addEventListener('install', (event: SwExtendableEvent) => {
+  event.waitUntil(sw.skipWaiting());
 });
 
 sw.addEventListener('activate', (event: SwExtendableEvent) => {
   event.waitUntil(
     Promise.all([
       sw.clients.claim(),
-      warmAllManifestAndStaticAssets([], false).catch(() => 0),
+      caches.delete('offline-assets-v1').catch(() => false),
+      caches.delete('offline-assets-v2').catch(() => false),
+      warmAllManifestAndStaticAssets([], true).catch(() => 0),
     ])
   );
 });
 
 sw.addEventListener('message', (event: SwMessageEvent) => {
+  if (event.data?.type === 'SKIP_WAITING') {
+    event.waitUntil(sw.skipWaiting());
+    return;
+  }
+
   if (event.data?.type !== 'WARM_OFFLINE_ASSETS') {
     return;
   }

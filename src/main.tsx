@@ -1,6 +1,7 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import {registerSW} from 'virtual:pwa-register';
+import {registerAutoUpdatePWA} from './utils/pwaUpdate';
 import App from './App.tsx';
 import './index.css';
 import {bootstrapHistoryGuard} from './utils/backNavigationGuard';
@@ -13,7 +14,7 @@ import "@fontsource/amiri/700.css";
 
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   if (import.meta.env.PROD) {
-    registerSW({ immediate: true });
+    registerAutoUpdatePWA(registerSW);
   } else {
     navigator.serviceWorker
       .getRegistrations()

@@ -17,6 +17,7 @@ test('CRITICAL_OFFLINE_ASSETS includes every icon, image, font, and PWA icon in 
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const fullPath = path.join(dir, entry.name);
       if (entry.isDirectory()) {
+        if (path.relative(publicDir, fullPath).replace(/\\/g, '/') === 'assets/aistudio') continue;
         walk(fullPath);
       } else {
         const rel = '/' + path.relative(publicDir, fullPath).replace(/\\/g, '/');

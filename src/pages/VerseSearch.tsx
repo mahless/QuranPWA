@@ -135,7 +135,7 @@ export default function VerseSearch() {
                   <div className="px-4 py-3 w-full min-w-0 overflow-hidden">
                     <QuranVerse 
                       text={v.t} 
-                      className="!my-0 !text-lg !leading-loose text-black/90 dark:text-white/90 active:text-primary dark:active:text-emerald-400 transition-colors" 
+                      className="!my-0 !text-lg !leading-[1.72] text-black/90 dark:text-white/90 active:text-primary dark:active:text-emerald-400 transition-colors" 
                     />
                   </div>
                 </Link>

@@ -8,8 +8,8 @@ interface AyahNumberProps {
 }
 
 /**
- * AyahNumber component replacing the SVG with the native Uthman Taha font's 
- * End of Ayah ornament (U+06DD) enclosing the verse number.
+ * AyahNumber component using the official KFGQPC Hafs V3.0 font's
+ * End of Ayah ornament (U+06DD) enclosing Arabic-Indic verse digits.
  */
 const AyahNumber: React.FC<AyahNumberProps> = ({ 
   number, 
@@ -30,7 +30,7 @@ const AyahNumber: React.FC<AyahNumberProps> = ({
 
   return (
     <span 
-      className={`font-['Amiri',serif] inline-block select-none px-0.5 transition-all duration-300 !leading-none align-middle ${sizeClasses[size]} ${isBookmarked ? '!text-red-600 dark:!text-red-500 drop-shadow-[0_0_12px_rgba(220,38,38,0.7)]' : '!text-primary dark:!text-emerald-400 opacity-90 hover:opacity-100'} ${className}`}
+      className={`font-['UthmanicHafs',serif] inline-block select-none px-0.5 transition-all duration-300 !leading-none align-middle ${sizeClasses[size]} ${isBookmarked ? '!text-red-600 dark:!text-red-500 drop-shadow-[0_0_12px_rgba(220,38,38,0.7)]' : '!text-primary dark:!text-emerald-400 opacity-90 hover:opacity-100'} ${className}`}
       dir="rtl"
     >
       {/* U+06DD is the Arabic End of Ayah enclosing mark, followed by the digits */}

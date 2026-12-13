@@ -32,7 +32,7 @@ function normalizeUthmaniSkeleton(str: string): string {
   return str
     .replace(/\u06E5/g, 'و')
     .replace(/\u06E6/g, 'ي')
-    .replace(/[\uFEFF\u200B-\u200F\u2060\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+    .replace(/[\uFEFF\u200B-\u200F\u2060\u0610-\u061A\u064B-\u065F\u08F0-\u08F2\u0670\u06D6-\u06ED\u0640]/g, '')
     .replace(/[أإآٱٲٳٵاىؤئء]/g, '')
     .replace(/ة/g, 'ت')
     .replace(/ص/g, 'س')

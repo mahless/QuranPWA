@@ -255,7 +255,7 @@ export default function HeartMessagePage() {
                     <Sparkles size={16} className="text-emerald-500" />
                     <div className="h-[1px] w-8 bg-emerald-500/20" />
                   </div>
-                  <h3 className="quran-text-center text-3xl leading-[2.1] text-slate-800 dark:text-emerald-50 mb-4">
+                  <h3 className="quran-text-center text-3xl leading-[1.72] text-slate-800 dark:text-emerald-50 mb-4">
                     {String(displayData.verse)
                       .split('*')
                       .map((ayah: string) => ayah.trim())
@@ -307,7 +307,7 @@ export default function HeartMessagePage() {
                     {Array.isArray(displayData.fridayVerses) && displayData.fridayVerses.length > 0 && (
                       <div className="space-y-2 pt-2 border-t border-amber-200/50 dark:border-amber-700/40">
                         {displayData.fridayVerses.map((fv: string, idx: number) => (
-                          <p key={idx} className="quran-text-center text-xl leading-[2] text-amber-900 dark:text-amber-200">
+                          <p key={idx} className="quran-text-center text-xl leading-[1.72] text-amber-900 dark:text-amber-200">
                             <FormattedQuranText text={fv} />
                           </p>
                         ))}

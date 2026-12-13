@@ -33,6 +33,17 @@ test('searchVerses keeps totalCount strictly equal to matches.length even for ا
   const res = searchVerses(preNormalized, 'رحمن');
   assert.ok(res.matches.length > 30, `Expected >30 flexible matches for رحمن, got ${res.matches.length}`);
   assert.equal(res.totalCount, res.matches.length);
+
+  const musaRes = searchVerses(preNormalized, 'موسى');
+  assert.ok(musaRes.matches.length >= 130, `Expected >=130 matches for موسى, got ${musaRes.matches.length}`);
+
+  const tawrahRes = searchVerses(preNormalized, 'التوراة');
+  assert.equal(tawrahRes.matches.length, 16, `Expected 16 ayahs for التوراة, got ${tawrahRes.matches.length}`);
+
+  const majrehaYaa = searchVerses(preNormalized, 'مجرىها');
+  const majrehaAlif = searchVerses(preNormalized, 'مجراها');
+  assert.ok(majrehaYaa.matches.some((m) => m.s === 11 && m.v === 41));
+  assert.ok(majrehaAlif.matches.some((m) => m.s === 11 && m.v === 41));
 });
 
 test('searchGlobalContent returns rulings, hadiths, and ruqyah and tracks deep-link indexes', () => {
