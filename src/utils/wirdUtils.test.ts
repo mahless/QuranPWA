@@ -32,7 +32,7 @@ test('juz_mapping and hizb_mapping strictly follow Medina Mushaf boundaries and 
   }
 
   assert.equal(embeddedSajdahSet.size, 15, 'Expected 15 Sajdah verses in Hafs Medina Mushaf');
-  assert.equal(embeddedRubSet.size, 199, 'Expected 199 mid-surah ۞ marks in Tanzil text');
+  assert.equal(embeddedRubSet.size, 199, 'Expected 199 mid-surah ۞ marks in KFGQPC V2.2 text');
 
   let prevGlobal = 0;
   const hizbCoordSet = new Set<string>();
@@ -95,6 +95,42 @@ test('juz_mapping and hizb_mapping strictly follow Medina Mushaf boundaries and 
     assert.equal(matchingHizb.ayah, j.ayah);
     assert.equal(matchingHizb.juz, j.juz);
   }
+
+  // Explicitly verify Medina Mushaf Quarter 239 (Hizb 60 Q3) begins at 94:1 (Al-Sharh)
+  assert.deepEqual(hizbMapping[238], { juz: 30, hizb: 60, quarter: 3, surah: 94, ayah: 1 });
+
+  // Verify every surah_*.json internal juz range matches juz_mapping.json
+  for (const meta of surahsData) {
+    const filePath = path.resolve(process.cwd(), 'src/data/quran', `surah_${meta.number}.json`);
+    const surahJson = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    const expectedJuzRanges: Array<{ index: string; start: string; end: string }> = [];
+    for (let i = 0; i < juzMapping.length; i++) {
+      const jStart = juzMapping[i];
+      const jEnd = i + 1 < juzMapping.length ? juzMapping[i + 1] : { surah: 115, ayah: 1 };
+      const startsBeforeEnd = meta.number < jEnd.surah || (meta.number === jEnd.surah && 1 < jEnd.ayah);
+      const endsAfterStart =
+        meta.number > jStart.surah || (meta.number === jStart.surah && meta.versesCount >= jStart.ayah);
+      if (startsBeforeEnd && endsAfterStart) {
+        const startAyah = meta.number === jStart.surah ? jStart.ayah : 1;
+        const endAyah = meta.number === jEnd.surah ? jEnd.ayah - 1 : meta.versesCount;
+        expectedJuzRanges.push({
+          index: String(jStart.juz).padStart(2, '0'),
+          start: `verse_${startAyah}`,
+          end: `verse_${endAyah}`,
+        });
+      }
+    }
+    const actualJuzRanges = (surahJson.juz || []).map((entry: any) => ({
+      index: entry.index,
+      start: entry.verse.start,
+      end: entry.verse.end,
+    }));
+    assert.deepEqual(
+      actualJuzRanges,
+      expectedJuzRanges,
+      `Surah ${meta.number} internal juz metadata mismatch`
+    );
+  }
 });
 
 test('getNextWirdRange progresses cleanly through fixed Juz and Hizb boundaries', () => {
@@ -102,9 +138,9 @@ test('getNextWirdRange progresses cleanly through fixed Juz and Hizb boundaries'
   const range = getNextWirdRange({ surah: 37, ayah: 144 }, { mode: 'juz', value: 1, startDate: '2026-12-01' });
   assert.deepEqual(range, { startSurah: 37, startAyah: 145, endSurah: 38, endAyah: 20 });
 
-  // Crossing Juz 30 Hizb 60 Q2 -> Q3 (90:1 .. 92:21 -> next starts at 93:1)
+  // Crossing Juz 30 Hizb 60 Q2 -> Q3 (90:1 .. 93:11 -> next starts at 94:1 Al-Sharh)
   const rangeAmma = getNextWirdRange({ surah: 89, ayah: 30 }, { mode: 'juz', value: 1, startDate: '2026-12-01' });
-  assert.deepEqual(rangeAmma, { startSurah: 90, startAyah: 1, endSurah: 92, endAyah: 21 });
+  assert.deepEqual(rangeAmma, { startSurah: 90, startAyah: 1, endSurah: 93, endAyah: 11 });
 
   // Half Hizb (value: 2 = 2 quarters = 1/2 Hizb = Hizb 1 Q1+Q2 -> ends at 2:43)
   const halfHizbRange = getNextWirdRange({ surah: 1, ayah: 0 }, { mode: 'juz', value: 2, startDate: '2026-12-01' });
