@@ -1,12 +1,14 @@
-import React from 'react';
-import { ArrowRight, BookOpen, Sparkles, Scale, ShieldCheck, ScrollText } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowRight, BookOpen, Sparkles, Scale, ShieldCheck, ScrollText, Lightbulb } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { goToHomeRoot } from '../utils/backNavigationGuard';
 import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
+import LibrarySourcesModal from '../components/LibrarySourcesModal';
 
 export default function Library() {
   const navigate = useNavigate();
+  const [isSourcesModalOpen, setIsSourcesModalOpen] = useState(false);
 
   return (
     <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto min-h-screen">
@@ -31,7 +33,19 @@ export default function Library() {
               من أصح المصادر
             </p>
           </div>
-          <OfflineHeaderButton />
+          <div className="flex items-center gap-1.5 shrink-0">
+            <OfflineHeaderButton />
+            <button
+              type="button"
+              onClick={() => setIsSourcesModalOpen(true)}
+              aria-label="مصادر وموثوقية المحتوى"
+              title="مصادر وموثوقية المحتوى"
+              data-testid="library-sources-btn"
+              className="w-10 h-10 rounded-full bg-amber-500/15 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center justify-center active:scale-95 transition-all shrink-0"
+            >
+              <Lightbulb size={19} />
+            </button>
+          </div>
         </header>
       </div>
 
@@ -221,6 +235,11 @@ export default function Library() {
           </Link>
         </motion.div>
       </div>
+
+      <LibrarySourcesModal
+        isOpen={isSourcesModalOpen}
+        onClose={() => setIsSourcesModalOpen(false)}
+      />
     </div>
   );
 }

@@ -84,11 +84,14 @@ test('prophet_muhammad.json has verified Quranic references, Uthmani inline quot
         assert.ok(found, `Inline Uthmani quote not found verbatim in surah_*.json (${topic.title}): ${quote}`);
       }
 
-      // Regression checks against known typos and inverted Hadith claims
+      // Regression checks against known typos, inverted claims, and unattributed Seerah quotes
       assert.equal(topic.content.includes('هذا التربية'), false);
       assert.equal(topic.content.includes('شؤونوهم'), false);
       assert.equal(topic.content.includes('يطيل السجود إذا سمع بكاء طفل'), false);
       assert.equal(topic.content.includes('ووصى بالنساء'), false);
+      if (topic.content.includes('اذهبوا فأنتم الطلقاء')) {
+        assert.ok(topic.content.includes('كما ورد في كتب السيرة'), `${topic.title} must attribute الطلقاء to كتب السيرة`);
+      }
     }
   }
 
@@ -146,6 +149,10 @@ test('azkar.json has valid Uthmani verse entries, accurate Muslim 2723/2018 cita
   // Home entry uses authentic Sahih Muslim (2018) rather than weak Abu Dawud 5096
   const homeEntry = azkarData.home.find((i) => i.id === 402);
   assert.ok(homeEntry?.note.includes('2018'));
+
+  // #13 includes Sahih Muslim (1884) corroboration note
+  const dhikr13 = azkarData.morning_evening.find((i) => i.id === 13);
+  assert.ok(dhikr13?.note.includes('1884'));
 });
 
 test('static_tafsirs.json has verified Uthmani excerpts and clean Arabic punctuation and grammar', () => {
@@ -235,8 +242,11 @@ test('daily_data.json, static_tafsirs.json, rulings.json, tafsir_muyassar.json, 
       }
       for (const dhikr of entry.adhkar) {
         assertBracedUthmani(`daily_data day ${day.day} ${period} adhkar`, dhikr);
+        assert.equal(dhikr.includes('باسم الله الذي لا يضر'), false, `Use "بسم الله" on day ${day.day}`);
+        assert.equal(dhikr.includes('فتحها ونصرها'), false, `Avoid disputed Day 12 evening wording on day ${day.day}`);
       }
     }
+    assert.equal(day.motivation.includes('لما بقى'), false, `Typo "لما بقى" on day ${day.day}`);
     assertBracedUthmani(`daily_data day ${day.day} motivation`, day.motivation);
   }
 

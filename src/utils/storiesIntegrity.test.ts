@@ -197,5 +197,15 @@ test('every braced {Quran quote} in stories matches authentic verses in strict R
 
   const adWind = storiesData.find((s) => s.id === 'people_ad_wind');
   assert.equal(normalizeConsonantalLight(adWind?.summary ?? '').includes('ثلجيه'), false);
+
+  const isra = storiesData.find((s) => s.id === 'isra_miraj');
+  assert.equal((isra?.content ?? '').includes('لم يبلغه جبريل نفسه'), false);
+  assert.ok((isra?.content ?? '').includes('برفقة جبريل عليه السلام'));
+
+  const cow = storiesData.find((s) => s.id === 'cow_bani_israel');
+  assert.ok((cow?.content ?? '').includes('ذكرت كتب التفسير'));
+
+  const throne = storiesData.find((s) => s.id === 'queen_sheba_throne');
+  assert.ok((throne?.content ?? '').includes('ذكر غير واحد من المفسرين'));
 });
 
