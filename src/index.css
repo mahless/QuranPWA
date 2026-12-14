@@ -227,23 +227,6 @@
     border: 0.5px solid rgba(52, 211, 153, 0.48) !important;
   }
 
-  /* Lightweight CSS glow animation for Quick Azkar card */
-  @keyframes gentle-glow {
-
-    0%,
-    100% {
-      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
-    }
-
-    50% {
-      box-shadow: 0 0 12px 2px rgba(16, 185, 129, 0.25);
-    }
-  }
-
-  .azkar-glow {
-    animation: gentle-glow 3s ease-in-out infinite;
-    will-change: box-shadow;
-  }
 
   @keyframes station-halo-pulse {
     0% {
