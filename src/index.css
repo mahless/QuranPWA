@@ -39,6 +39,12 @@
 /* Force Tailwind 4 to respect the .dark class for dark: variants */
 @variant dark (&:where(.dark, .dark *));
 
+@property --wird-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
 @layer utilities {
   .safe-modal {
     /* Respect hardware notches and navigation bars */
@@ -210,6 +216,17 @@
     box-shadow: 0 12px 24px -10px rgba(16, 185, 129, 0.4), 0 0 12px rgba(16, 185, 129, 0.08) !important;
   }
 
+  /* 0.5px green border for the floating header in every page */
+  [class*="top-[max(1rem,env(safe-area-inset-top))]"] > header.glass,
+  [class*="top-[max(1rem,env(safe-area-inset-top))]"] > nav.glass {
+    border: 0.5px solid rgba(16, 185, 129, 0.58) !important;
+  }
+
+  .dark [class*="top-[max(1rem,env(safe-area-inset-top))]"] > header.glass,
+  .dark [class*="top-[max(1rem,env(safe-area-inset-top))]"] > nav.glass {
+    border: 0.5px solid rgba(52, 211, 153, 0.48) !important;
+  }
+
   /* Lightweight CSS glow animation for Quick Azkar card */
   @keyframes gentle-glow {
 
@@ -306,11 +323,54 @@
     will-change: transform;
   }
 
+  @keyframes wird-angle-orbit {
+    from {
+      --wird-angle: 0deg;
+    }
+
+    to {
+      --wird-angle: 360deg;
+    }
+  }
+
+  .wird-conic-border,
+  .wird-conic-glow {
+    background: conic-gradient(
+      from var(--wird-angle),
+      #ecfdf5 0deg,
+      #d1fae5 38deg,
+      #6ee7b7 88deg,
+      #10b981 142deg,
+      #064e3b 200deg,
+      #065f46 252deg,
+      #6ee7b7 312deg,
+      #ecfdf5 360deg
+    );
+    animation: wird-angle-orbit 5.5s linear infinite;
+  }
+
+  .dark .wird-conic-border,
+  .dark .wird-conic-glow {
+    background: conic-gradient(
+      from var(--wird-angle),
+      #ecfdf5 0deg,
+      #d1fae5 42deg,
+      #6ee7b7 92deg,
+      #10b981 146deg,
+      #064e3b 205deg,
+      #065f46 256deg,
+      #6ee7b7 315deg,
+      #ecfdf5 360deg
+    );
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .station-halo-pulse,
     .station-dot-breathe,
     .wird-cta-halo,
-    .wird-cta-breathe {
+    .wird-cta-breathe,
+    .wird-conic-border,
+    .wird-conic-glow {
       animation: none;
     }
   }

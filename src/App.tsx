@@ -8,6 +8,7 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { useStore } from './store/useStore';
 import { syncOfflineAssets } from './utils/offlineCache';
+import { isChunkLoadErrorMessage, recoverFromChunkError } from './utils/pwaUpdate';
 
 let devReloadScheduled = false;
 const devImporters: Array<() => Promise<unknown>> = [];
@@ -64,7 +65,19 @@ function safeLazy<T extends React.ComponentType<any>>(
   importer: () => Promise<{ default: T }>
 ): React.LazyExoticComponent<T> {
   if (!import.meta.env.DEV) {
-    return lazy(importer);
+    return lazy(async () => {
+      try {
+        return await importer();
+      } catch (error) {
+        if (isChunkLoadErrorMessage(error) && typeof navigator !== 'undefined' && navigator.onLine) {
+          const reloaded = await recoverFromChunkError();
+          if (reloaded) {
+            return new Promise<{ default: T }>(() => {});
+          }
+        }
+        throw error;
+      }
+    });
   }
   devImporters.push(importer);
   return lazy(async () => {
@@ -112,15 +125,15 @@ const PageTransition = ({ children, location }: { children: React.ReactNode; loc
   );
 };
 
-function RouteErrorBoundary({ children }: { children: React.ReactNode }) {
-  return <RouteErrorBoundaryInner>{children}</RouteErrorBoundaryInner>;
+function RouteErrorBoundary({ children, resetKey }: { children: React.ReactNode; resetKey: string }) {
+  return <RouteErrorBoundaryInner resetKey={resetKey}>{children}</RouteErrorBoundaryInner>;
 }
 
 class RouteErrorBoundaryInner extends React.Component<
-  { children: React.ReactNode },
+  { children: React.ReactNode; resetKey: string },
   { hasError: boolean }
 > {
-  constructor(props: { children: React.ReactNode }) {
+  constructor(props: { children: React.ReactNode; resetKey: string }) {
     super(props);
     this.state = { hasError: false };
   }
@@ -129,44 +142,46 @@ class RouteErrorBoundaryInner extends React.Component<
     return { hasError: true };
   }
 
-  componentDidCatch(error: Error) {
-    const msg = error?.message || '';
-    const isChunkOrHookMismatch =
-      msg.includes('Failed to fetch dynamically imported module') ||
-      msg.includes('Importing a module script failed') ||
-      msg.includes("reading 'useContext'") ||
-      msg.includes("reading 'useState'") ||
-      msg.includes("reading 'useCallback'") ||
-      msg.includes('Invalid hook call');
+  componentDidUpdate(prevProps: { resetKey: string }) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false });
+    }
+  }
 
-    if (isChunkOrHookMismatch && typeof window !== 'undefined') {
-      try {
-        const lastReload = Number(sessionStorage.getItem('route_recovery_ts') || '0');
-        if (Date.now() - lastReload > 5000) {
-          sessionStorage.setItem('route_recovery_ts', String(Date.now()));
-          window.location.reload();
-          return;
-        }
-      } catch {
-        // Ignore sessionStorage restrictions
-      }
+  componentDidCatch(error: Error) {
+    if (isChunkLoadErrorMessage(error) && typeof window !== 'undefined' && navigator.onLine) {
+      void recoverFromChunkError();
     }
   }
 
   render() {
     if (this.state.hasError) {
+      const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
       return (
         <div className="flex flex-col items-center justify-center min-h-[70vh] px-6 text-center gap-4">
           <p className="text-base font-bold text-slate-700 dark:text-slate-200">
-            حدث تحديث للتطبيق، يرجى إعادة تحميل الصفحة
+            {isOffline
+              ? 'تعذر فتح هذه الصفحة حالياً لعدم توفر اتصال بالإنترنت'
+              : 'جارٍ تحديث بيانات الصفحة، يرجى إعادة المحاولة'}
           </p>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-bold"
-          >
-            إعادة التحميل
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-bold"
+            >
+              إعادة المحاولة
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                window.location.assign('/');
+              }}
+              className="px-5 py-2.5 rounded-xl bg-black/5 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-sm font-bold"
+            >
+              الرئيسية
+            </button>
+          </div>
         </div>
       );
     }
@@ -280,6 +295,24 @@ function AppContent() {
   }, []);
 
   React.useEffect(() => {
+    if (import.meta.env.DEV) return;
+    if (typeof window === 'undefined' || !navigator.onLine) return;
+
+    const timer = window.setTimeout(() => {
+      void Promise.allSettled([
+        import('./pages/Azkar'),
+        import('./pages/BestDhikr'),
+        import('./pages/Library'),
+        import('./pages/QuranWird'),
+        import('./pages/Bookmarks'),
+        import('./pages/Surahs'),
+      ]);
+    }, 1500);
+
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  React.useEffect(() => {
     if (!import.meta.env.DEV) return;
 
     let cancelled = false;
@@ -319,7 +352,7 @@ function AppContent() {
       {/* Background atmospheric glow for dark mode */}
       <div className="fixed inset-0 pointer-events-none opacity-0 dark:opacity-100 transition-opacity duration-1000 atmosphere-gradient" />
 
-      <RouteErrorBoundary>
+      <RouteErrorBoundary resetKey={location.pathname}>
         <Suspense fallback={
           <div className="flex items-center justify-center h-screen">
             <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" />

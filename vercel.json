@@ -18,6 +18,13 @@
       ]
     },
     {
+      "source": "/version.json",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Content-Type", "value": "application/json; charset=utf-8" }
+      ]
+    },
+    {
       "source": "/index.html",
       "headers": [
         { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
@@ -39,7 +46,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!api/|sw\\.js$|manifest\\.webmanifest$|manifest\\.json$|workbox-).*)",
+      "source": "/((?!api/|assets/|fonts/|icons/|images/|sw\\.js$|version\\.json$|manifest\\.webmanifest$|manifest\\.json$|workbox-|pwa-|apple-touch-icon).*)",
       "destination": "/index.html"
     }
   ]

@@ -21,10 +21,21 @@ export default function QuranWirdCard({ currentDate }: QuranWirdCardProps) {
   );
 
   return (
-    <Link
-      to="/wird"
-      className="block glass border !border-primary/50 dark:!border-emerald-500/50 p-3 rounded-2xl card-shadow active:bg-white dark:active:bg-slate-800/50 transition-all relative overflow-hidden mb-6"
-    >
+    <div className="relative mb-6 rounded-2xl">
+      {/* Outward glowing green gradient aura */}
+      <div
+        aria-hidden="true"
+        className="wird-conic-glow pointer-events-none absolute -inset-[2px] rounded-[18px] opacity-65 dark:opacity-80 blur-[9px]"
+      />
+
+      {/* Exact 0.5px animated light-to-dark green border frame */}
+      <div className="wird-conic-border relative z-10 p-[0.5px] rounded-2xl">
+        {/* Opaque backing matches page background so glow stays outward-only and glass stays crisp */}
+        <div className="rounded-[15.5px] bg-[#FDFBF7] dark:bg-[#0f172a]">
+          <Link
+            to="/wird"
+            className="block glass p-3 rounded-[15.5px] !border-0 card-shadow active:bg-white dark:active:bg-slate-800/50 transition-all relative overflow-hidden"
+          >
       <div className="relative z-10">
         <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -96,8 +107,9 @@ export default function QuranWirdCard({ currentDate }: QuranWirdCardProps) {
         </div>
       </div>
 
-      {/* Background decoration */}
-
-    </Link>
+          </Link>
+        </div>
+      </div>
+    </div>
   );
 }

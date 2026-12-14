@@ -39,28 +39,31 @@ export default function Azkar() {
   const dateKey = getLocalDateKey();
   const storageKey = `azkar_counts_${selectedCategory}_${timeKey}_${dateKey}`;
 
-  const [counts, setCounts] = useState<Record<number, number>>(() => {
+  const readStoredCounts = (key: string): Record<number, number> => {
     try {
-      const stored = localStorage.getItem(storageKey);
-      return stored ? JSON.parse(stored) : {};
+      const stored = localStorage.getItem(key);
+      if (!stored) return {};
+      const parsed = JSON.parse(stored);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
     } catch {
       return {};
     }
-  });
+  };
+
+  const [counts, setCounts] = useState<Record<number, number>>(() => readStoredCounts(storageKey));
 
   const [expandedId, setExpandedId] = useState<number | null>(null);
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(storageKey);
-      setCounts(stored ? JSON.parse(stored) : {});
-    } catch {
-      setCounts({});
-    }
+    setCounts(readStoredCounts(storageKey));
   }, [storageKey]);
 
   useEffect(() => {
-    localStorage.setItem(storageKey, JSON.stringify(counts));
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(counts));
+    } catch {
+      // Ignore storage quota or private mode restrictions
+    }
   }, [counts, storageKey]);
 
   useEffect(() => {

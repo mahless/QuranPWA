@@ -1,7 +1,7 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import {registerSW} from 'virtual:pwa-register';
-import {registerAutoUpdatePWA} from './utils/pwaUpdate';
+import {registerAutoUpdatePWA, recoverFromChunkError} from './utils/pwaUpdate';
 import App from './App.tsx';
 import './index.css';
 import {bootstrapHistoryGuard} from './utils/backNavigationGuard';
@@ -12,18 +12,25 @@ import "@fontsource/cairo/700.css";
 import "@fontsource/amiri/400.css";
 import "@fontsource/amiri/700.css";
 
-if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-  if (import.meta.env.PROD) {
-    registerAutoUpdatePWA(registerSW);
-  } else {
-    navigator.serviceWorker
-      .getRegistrations()
-      .then((registrations) => {
-        registrations.forEach((registration) => {
-          void registration.unregister();
-        });
-      })
-      .catch(() => {});
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault();
+    void recoverFromChunkError();
+  });
+
+  if ('serviceWorker' in navigator) {
+    if (import.meta.env.PROD) {
+      registerAutoUpdatePWA(registerSW);
+    } else {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((registrations) => {
+          registrations.forEach((registration) => {
+            void registration.unregister();
+          });
+        })
+        .catch(() => {});
+    }
   }
 }
 

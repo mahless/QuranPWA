@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   activateWaitingServiceWorker,
+  canTriggerSafeReload,
+  isBuildMismatch,
+  isChunkLoadErrorMessage,
   shouldCheckForAppUpdate,
   shouldReloadOnControllerChange,
 } from './pwaUpdate';
@@ -58,3 +61,29 @@ test('activateWaitingServiceWorker posts SKIP_WAITING when a waiting worker exis
   assert.deepEqual(messages, [{ type: 'SKIP_WAITING' }]);
   assert.equal(activateWaitingServiceWorker({ waiting: null }), false);
 });
+
+test('isBuildMismatch detects stale client builds while ignoring dev or missing IDs', () => {
+  assert.equal(isBuildMismatch('build-1', 'build-2'), true);
+  assert.equal(isBuildMismatch('build-1', 'build-1'), false);
+  assert.equal(isBuildMismatch('dev', 'build-2'), false);
+  assert.equal(isBuildMismatch('', 'build-2'), false);
+  assert.equal(isBuildMismatch('build-1', undefined), false);
+});
+
+test('isChunkLoadErrorMessage recognizes dynamic import, MIME fallback, and preload failures', () => {
+  assert.equal(isChunkLoadErrorMessage(new Error('Failed to fetch dynamically imported module: /assets/Azkar-123.js')), true);
+  assert.equal(
+    isChunkLoadErrorMessage('Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of "text/html".'),
+    true
+  );
+  assert.equal(isChunkLoadErrorMessage(new Error('Importing a module script failed.')), true);
+  assert.equal(isChunkLoadErrorMessage(new Error('Unable to preload CSS for /assets/Azkar.css')), true);
+  assert.equal(isChunkLoadErrorMessage(new Error('Regular runtime validation error')), false);
+});
+
+test('canTriggerSafeReload respects cooldown window cleanly', () => {
+  assert.equal(canTriggerSafeReload(20_000, 0, 10_000), true);
+  assert.equal(canTriggerSafeReload(20_000, 15_000, 10_000), false);
+  assert.equal(canTriggerSafeReload(26_000, 15_000, 10_000), true);
+});
+

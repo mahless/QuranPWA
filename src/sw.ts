@@ -1,15 +1,26 @@
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 
+declare const __APP_BUILD_ID__: string;
+
 const OFFLINE_FALLBACK_CACHE = 'offline-assets-v3';
+const APP_BUILD_ID = typeof __APP_BUILD_ID__ === 'string' ? __APP_BUILD_ID__ : 'dev';
 
 interface ManifestEntry {
   url: string;
   revision: string | null;
 }
 
+interface SwWindowClient {
+  postMessage: (message: unknown) => void;
+}
+
 interface SwClients {
   claim: () => Promise<void>;
+  matchAll: (options?: {
+    type?: 'window' | 'worker' | 'sharedworker' | 'all';
+    includeUncontrolled?: boolean;
+  }) => Promise<SwWindowClient[]>;
 }
 
 interface SwExtendableEvent extends Event {
@@ -45,7 +56,7 @@ cleanupOutdatedCaches();
 if (import.meta.env.PROD) {
   registerRoute(
     new NavigationRoute(createHandlerBoundToURL('/index.html'), {
-      denylist: [/^\/api/],
+      denylist: [/^\/api/, /^\/version\.json$/],
     })
   );
 
@@ -53,7 +64,7 @@ if (import.meta.env.PROD) {
   registerRoute(
     ({ request, url }) => {
       if (url.origin !== self.location.origin) return false;
-      if (url.pathname.startsWith('/api/')) return false;
+      if (url.pathname.startsWith('/api/') || url.pathname === '/version.json') return false;
       return (
         request.destination === 'image' ||
         request.destination === 'font' ||
@@ -71,7 +82,8 @@ if (import.meta.env.PROD) {
         return cached;
       }
       const networkResponse = await fetch(request);
-      if (networkResponse.ok) {
+      const contentType = networkResponse.headers.get('content-type') || '';
+      if (networkResponse.ok && !contentType.includes('text/html')) {
         const cache = await caches.open(OFFLINE_FALLBACK_CACHE);
         await cache.put(request, networkResponse.clone());
       }
@@ -114,10 +126,12 @@ async function warmAllManifestAndStaticAssets(extraUrls: string[] = [], force = 
           if (existing) return;
         }
         const response = await fetch(assetUrl, {
-          cache: force ? 'reload' : 'no-cache',
+          cache: force ? 'no-store' : 'no-cache',
           credentials: 'same-origin',
         });
-        if (response.ok) {
+        const contentType = response.headers.get('content-type') || '';
+        const isHtmlDoc = assetUrl === '/' || assetUrl === '/index.html';
+        if (response.ok && (isHtmlDoc || !contentType.includes('text/html'))) {
           await cache.put(assetUrl, response.clone());
           syncedCount += 1;
         }
@@ -128,18 +142,35 @@ async function warmAllManifestAndStaticAssets(extraUrls: string[] = [], force = 
   return syncedCount;
 }
 
+async function broadcastActivatedBuild() {
+  try {
+    const windowClients = await sw.clients.matchAll({
+      type: 'window',
+      includeUncontrolled: true,
+    });
+    for (const client of windowClients) {
+      client.postMessage({ type: 'SW_ACTIVATED', buildId: APP_BUILD_ID });
+    }
+  } catch {
+    // Ignore client broadcast errors
+  }
+}
+
 sw.addEventListener('install', (event: SwExtendableEvent) => {
   event.waitUntil(sw.skipWaiting());
 });
 
 sw.addEventListener('activate', (event: SwExtendableEvent) => {
   event.waitUntil(
-    Promise.all([
-      sw.clients.claim(),
-      caches.delete('offline-assets-v1').catch(() => false),
-      caches.delete('offline-assets-v2').catch(() => false),
-      warmAllManifestAndStaticAssets([], true).catch(() => 0),
-    ])
+    (async () => {
+      await sw.clients.claim();
+      await Promise.all([
+        caches.delete('offline-assets-v1').catch(() => false),
+        caches.delete('offline-assets-v2').catch(() => false),
+      ]);
+      await broadcastActivatedBuild();
+      await warmAllManifestAndStaticAssets([], true).catch(() => 0);
+    })()
   );
 });
 

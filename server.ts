@@ -37,6 +37,13 @@ async function startServer() {
     );
   });
 
+  if (!IS_PROD) {
+    app.get('/version.json', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.json({ buildId: DEV_BOOT_ID });
+    });
+  }
+
   app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
     if (req.path.startsWith('/api/') && err instanceof SyntaxError) {
       res.status(400).json({ error: 'Invalid JSON request body' });
@@ -103,7 +110,12 @@ async function startServer() {
       express.static(distDir, {
         setHeaders: (res, filePath) => {
           const baseName = path.basename(filePath);
-          if (baseName === 'sw.js' || baseName === 'index.html' || baseName === 'manifest.webmanifest') {
+          if (
+            baseName === 'sw.js' ||
+            baseName === 'index.html' ||
+            baseName === 'manifest.webmanifest' ||
+            baseName === 'version.json'
+          ) {
             res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
           } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');

@@ -1,14 +1,33 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import crypto from 'crypto';
 import path from 'path';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const appBuildId = `${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`;
+
   return {
+    define: {
+      __APP_BUILD_ID__: JSON.stringify(appBuildId),
+    },
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'app-build-version-meta',
+        transformIndexHtml(html) {
+          return html.replace('</head>', `  <meta name="app-build-id" content="${appBuildId}" />\n</head>`);
+        },
+        generateBundle() {
+          this.emitFile({
+            type: 'asset',
+            fileName: 'version.json',
+            source: JSON.stringify({ buildId: appBuildId }),
+          });
+        },
+      },
       VitePWA({
         strategies: 'injectManifest',
         srcDir: 'src',
@@ -62,6 +81,7 @@ export default defineConfig(() => {
         },
         injectManifest: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,ttf,webmanifest}'],
+          globIgnores: ['version.json'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         },
         devOptions: {
