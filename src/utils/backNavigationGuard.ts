@@ -157,7 +157,9 @@ export function computeBootstrapPlan(params: {
   }
 
   if (pathname === '/') {
+    const isModal = Boolean((state as HistoryGuardState | null)?.modalOpen);
     if (
+      isModal &&
       persistedExitBaseIdx !== null &&
       persistedHomeGuardIdx !== null &&
       currentIdx > persistedHomeGuardIdx
@@ -319,13 +321,18 @@ export function computeGoHomePlan(params: {
   pathname: string;
   currentIdx: number;
   homeGuardIdx: number;
+  historyLength?: number;
 }): GoHomePlan {
-  const { pathname, currentIdx, homeGuardIdx } = params;
+  const { pathname, currentIdx, homeGuardIdx, historyLength } = params;
   if (pathname === '/') {
     return { action: 'scroll_top' };
   }
   if (homeGuardIdx >= 0 && currentIdx > homeGuardIdx) {
-    return { action: 'history_go', delta: homeGuardIdx - currentIdx };
+    const delta = homeGuardIdx - currentIdx;
+    if (typeof historyLength === 'number' && historyLength > 0 && Math.abs(delta) >= historyLength) {
+      return { action: 'navigate_replace' };
+    }
+    return { action: 'history_go', delta };
   }
   return { action: 'navigate_replace' };
 }
@@ -466,12 +473,14 @@ export function goToHomeRoot(navigate: NavigateFunction, currentPathname: string
     return;
   }
 
+  const livePathname = window.location.pathname || currentPathname;
   const currentIdx = getHistoryIndex(window.history.state, -1);
   const homeGuardIdx = getHomeGuardIdx();
   const plan = computeGoHomePlan({
-    pathname: currentPathname,
+    pathname: livePathname,
     currentIdx,
     homeGuardIdx,
+    historyLength: window.history.length,
   });
 
   if (plan.action === 'scroll_top') {
@@ -480,6 +489,20 @@ export function goToHomeRoot(navigate: NavigateFunction, currentPathname: string
   }
 
   if (plan.action === 'history_go') {
+    let settled = false;
+    const finishFallback = () => {
+      if (settled) return;
+      settled = true;
+      window.removeEventListener('popstate', onPop);
+      if ((window.location.pathname || '/') !== '/') {
+        navigate('/', { replace: true });
+      }
+    };
+    const onPop = () => {
+      window.setTimeout(finishFallback, 20);
+    };
+    window.addEventListener('popstate', onPop, { once: true });
+    window.setTimeout(finishFallback, 120);
     window.history.go(plan.delta);
     return;
   }

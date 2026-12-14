@@ -98,7 +98,7 @@ export default defineConfig(() => {
       dedupe: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-router-dom'],
     },
     optimizeDeps: {
-      entries: ['index.html', 'src/**/*.{ts,tsx}'],
+      entries: ['index.html'],
       include: [
         'react',
         'react-dom',

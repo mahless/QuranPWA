@@ -195,8 +195,13 @@ test('computeGoHomePlan unwinds history back to home_guard instead of stacking /
   );
 
   assert.deepEqual(
-    computeGoHomePlan({ pathname: '/search', currentIdx: 3, homeGuardIdx: 1 }),
+    computeGoHomePlan({ pathname: '/search', currentIdx: 3, homeGuardIdx: 1, historyLength: 5 }),
     { action: 'history_go', delta: -2 }
+  );
+
+  assert.deepEqual(
+    computeGoHomePlan({ pathname: '/library', currentIdx: 5, homeGuardIdx: 1, historyLength: 4 }),
+    { action: 'navigate_replace' }
   );
 
   assert.deepEqual(

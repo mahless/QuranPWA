@@ -54,56 +54,82 @@ async function startServer() {
 
   const httpServer = http.createServer(app);
 
+  let viteReadyPromise: Promise<void> | null = null;
+
   if (!IS_PROD) {
     const enableHmr = process.env.ENABLE_HMR === 'true';
-    const { createServer: createViteServer } = await import('vite');
-    const devPlugins = [
-      {
-        name: 'inject-dev-boot-id',
-        transformIndexHtml(html: string) {
-          const depsHash = readViteDepsHash();
-          return html.replace(
-            '<head>',
-            `<head><script>window.__DEV_BOOT_ID__=${JSON.stringify(DEV_BOOT_ID)};window.__DEV_DEPS_HASH__=${JSON.stringify(depsHash)};</script>`
-          );
-        },
-      },
-      ...(enableHmr
-        ? []
-        : [
-            {
-              name: 'disable-vite-client-ws',
-              enforce: 'post' as const,
-              transform(code: string, id: string) {
-                if (id.endsWith('/vite/dist/client/client.mjs') || id.endsWith('\\vite\\dist\\client\\client.mjs')) {
-                  const startMarker = 'const transport = normalizeModuleRunnerTransport(';
-                  const endMarker = 'let willUnload = false;';
-                  const startIdx = code.indexOf(startMarker);
-                  const endIdx = code.indexOf(endMarker, startIdx);
-                  if (startIdx !== -1 && endIdx !== -1) {
-                    const noopTransport =
-                      'const transport = normalizeModuleRunnerTransport({ async connect() {}, async disconnect() {}, send() {} });\n';
-                    return {
-                      code: `${code.slice(0, startIdx)}${noopTransport}${code.slice(endIdx)}`,
-                      map: null,
-                    };
-                  }
-                }
-              },
-            },
-          ]),
-    ];
+    let viteMiddlewares: express.RequestHandler | null = null;
 
-    const vite = await createViteServer({
-      server: {
-        middlewareMode: true,
-        hmr: enableHmr ? { server: httpServer } : false,
-        ws: enableHmr ? undefined : false,
-      },
-      plugins: devPlugins,
-      appType: 'spa',
+    viteReadyPromise = (async () => {
+      const { createServer: createViteServer } = await import('vite');
+      const devPlugins = [
+        {
+          name: 'inject-dev-boot-id',
+          transformIndexHtml(html: string) {
+            const depsHash = readViteDepsHash();
+            return html.replace(
+              '<head>',
+              `<head><script>window.__DEV_BOOT_ID__=${JSON.stringify(DEV_BOOT_ID)};window.__DEV_DEPS_HASH__=${JSON.stringify(depsHash)};</script>`
+            );
+          },
+        },
+        ...(enableHmr
+          ? []
+          : [
+              {
+                name: 'disable-vite-client-ws',
+                enforce: 'post' as const,
+                transform(code: string, id: string) {
+                  if (id.endsWith('/vite/dist/client/client.mjs') || id.endsWith('\\vite\\dist\\client\\client.mjs')) {
+                    const startMarker = 'const transport = normalizeModuleRunnerTransport(';
+                    const endMarker = 'let willUnload = false;';
+                    const startIdx = code.indexOf(startMarker);
+                    const endIdx = code.indexOf(endMarker, startIdx);
+                    if (startIdx !== -1 && endIdx !== -1) {
+                      const noopTransport =
+                        'const transport = normalizeModuleRunnerTransport({ async connect() {}, async disconnect() {}, send() {} });\n';
+                      return {
+                        code: `${code.slice(0, startIdx)}${noopTransport}${code.slice(endIdx)}`,
+                        map: null,
+                      };
+                    }
+                  }
+                },
+              },
+            ]),
+      ];
+
+      const vite = await createViteServer({
+        server: {
+          middlewareMode: true,
+          hmr: enableHmr ? { server: httpServer } : false,
+          ws: enableHmr ? undefined : false,
+        },
+        plugins: devPlugins,
+        appType: 'spa',
+      });
+      viteMiddlewares = vite.middlewares;
+    })();
+
+    viteReadyPromise.catch((err) => {
+      console.error('Failed to initialize Vite dev server:', err);
     });
-    app.use(vite.middlewares);
+
+    app.use((req, res, next) => {
+      if (viteMiddlewares) {
+        viteMiddlewares(req, res, next);
+        return;
+      }
+      viteReadyPromise!
+        .then(() => {
+          if (viteMiddlewares) {
+            viteMiddlewares(req, res, next);
+          } else {
+            next();
+          }
+        })
+        .catch(next);
+    });
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(

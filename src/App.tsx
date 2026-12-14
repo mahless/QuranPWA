@@ -13,17 +13,18 @@ import { isChunkLoadErrorMessage, recoverFromChunkError } from './utils/pwaUpdat
 let devReloadScheduled = false;
 const devImporters: Array<() => Promise<unknown>> = [];
 
-function reloadForDevMismatch() {
-  if (devReloadScheduled || typeof window === 'undefined') return;
+function reloadForDevMismatch(): boolean {
+  if (devReloadScheduled || typeof window === 'undefined') return devReloadScheduled;
   try {
     const lastReload = Number(sessionStorage.getItem('dev_sync_reload_ts') || '0');
-    if (Date.now() - lastReload < 3000) return;
+    if (Date.now() - lastReload < 3000) return false;
     sessionStorage.setItem('dev_sync_reload_ts', String(Date.now()));
   } catch {
     // Ignore sessionStorage restrictions
   }
   devReloadScheduled = true;
   window.location.reload();
+  return true;
 }
 
 async function checkDevBundleSync(): Promise<boolean> {
@@ -42,16 +43,14 @@ async function checkDevBundleSync(): Promise<boolean> {
     const data = (await res.json()) as { devBootId?: string; devDepsHash?: string | null };
 
     if (!initialBootId || (data.devBootId && data.devBootId !== initialBootId)) {
-      reloadForDevMismatch();
-      return false;
+      return !reloadForDevMismatch();
     }
 
     if (data.devDepsHash) {
       if (!win.__DEV_DEPS_HASH__) {
         win.__DEV_DEPS_HASH__ = data.devDepsHash;
       } else if (data.devDepsHash !== win.__DEV_DEPS_HASH__) {
-        reloadForDevMismatch();
-        return false;
+        return !reloadForDevMismatch();
       }
     }
   } catch {
