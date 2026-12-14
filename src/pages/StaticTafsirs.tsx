@@ -1,11 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useEffect, useMemo } from 'react';
+import { motion } from 'framer-motion';
 import { ArrowRight, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import staticTafsirs from '../data/static_tafsirs.json';
 import QuranVerse from '../components/QuranVerse';
 import { formatStoryContent } from '../utils/textFormatters';
 import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
+import { useAccordionScrollAnchor } from '../hooks/useAccordionScrollAnchor';
 
 export default function StaticTafsirs() {
   const [searchParams] = useSearchParams();
@@ -16,27 +17,32 @@ export default function StaticTafsirs() {
     return Number.isInteger(parsed) && parsed >= 0 && parsed < staticTafsirs.length ? parsed : null;
   }, [searchParams]);
 
-  const [expandedId, setExpandedId] = useState<number | null>(focusedIdx);
+  const {
+    expandedId,
+    setExpandedId,
+    headerWrapperRef,
+    toggleExpand,
+    scrollElementBelowHeader,
+  } = useAccordionScrollAnchor({
+    elementIdPrefix: 'tafsir-',
+    initialExpandedId: focusedIdx,
+  });
 
   useEffect(() => {
     if (focusedIdx === null) return;
     setExpandedId(focusedIdx);
     const timer = window.setTimeout(() => {
-      const el = document.getElementById(`tafsir-${focusedIdx}`);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
+      scrollElementBelowHeader(focusedIdx);
     }, 150);
     return () => window.clearTimeout(timer);
-  }, [focusedIdx]);
-
-  const toggleExpand = (id: number) => {
-    setExpandedId(expandedId === id ? null : id);
-  };
+  }, [focusedIdx, scrollElementBelowHeader, setExpandedId]);
 
   return (
     <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto min-h-screen">
-      <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
+      <div
+        ref={headerWrapperRef}
+        className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5"
+      >
         <header className="glass rounded-2xl px-2.5 py-4 flex items-center gap-3 max-w-2xl mx-auto card-shadow overflow-hidden">
           <Link 
             to="/library"
@@ -95,29 +101,25 @@ export default function StaticTafsirs() {
               </div>
             </div>
 
-            <AnimatePresence>
-              {expandedId === index && (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  className="overflow-hidden"
-                >
-                  <div className="px-4 pb-6 pt-2">
-                    <div className="bg-primary/5 dark:bg-emerald-500/5 rounded-[1.5rem] p-5 relative overflow-hidden">
-                      <div className="flex items-center gap-2 mb-3 text-primary dark:text-emerald-400 relative z-10">
-                        <Sparkles size={16} />
-                        <span className="text-xs font-bold uppercase tracking-wider">التفسير والتدبر</span>
-                      </div>
-                      <p className="text-lg text-black/80 dark:text-slate-300 leading-normal text-right font-medium relative z-10">
-                        {formatStoryContent(item.explanation)}
-                      </p>
-                      <div className="absolute -left-4 -bottom-4 w-16 h-16 bg-primary/5 rounded-full blur-2xl" />
+            {expandedId === index && (
+              <motion.div
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2, ease: 'easeOut' }}
+              >
+                <div className="px-5 pb-6 pt-1">
+                  <div className="pt-4 border-t border-black/5 dark:border-white/5">
+                    <div className="flex items-center gap-2 mb-3 text-primary dark:text-emerald-400">
+                      <Sparkles size={16} />
+                      <span className="text-xs font-bold uppercase tracking-wider">التفسير والتدبر</span>
                     </div>
+                    <p className="text-lg text-black/80 dark:text-slate-300 leading-normal text-right font-medium">
+                      {formatStoryContent(item.explanation)}
+                    </p>
                   </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                </div>
+              </motion.div>
+            )}
           </motion.div>
         ))}
       </div>

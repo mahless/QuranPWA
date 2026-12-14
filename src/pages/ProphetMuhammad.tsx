@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useEffect, useMemo } from 'react';
+import { motion } from 'framer-motion';
 import { ArrowRight, ChevronDown, ChevronUp, Sparkles, Heart } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import prophetData from '../data/prophet_muhammad.json';
@@ -7,6 +7,7 @@ import surahsData from '../data/surahs.json';
 import QuranVerse from '../components/QuranVerse';
 import { formatStoryContent } from '../utils/textFormatters';
 import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
+import { useAccordionScrollAnchor } from '../hooks/useAccordionScrollAnchor';
 
 export default function ProphetMuhammad() {
   const [searchParams] = useSearchParams();
@@ -17,19 +18,25 @@ export default function ProphetMuhammad() {
     return Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
   }, [searchParams]);
 
-  const [expandedId, setExpandedId] = useState<number | null>(focusedTopic);
+  const {
+    expandedId,
+    setExpandedId,
+    headerWrapperRef,
+    toggleExpand,
+    scrollElementBelowHeader,
+  } = useAccordionScrollAnchor({
+    elementIdPrefix: 'prophet-topic-',
+    initialExpandedId: focusedTopic,
+  });
 
   useEffect(() => {
     if (focusedTopic === null) return;
     setExpandedId(focusedTopic);
     const timer = window.setTimeout(() => {
-      const el = document.getElementById(`prophet-topic-${focusedTopic}`);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
+      scrollElementBelowHeader(focusedTopic);
     }, 150);
     return () => window.clearTimeout(timer);
-  }, [focusedTopic]);
+  }, [focusedTopic, scrollElementBelowHeader, setExpandedId]);
 
   const surahNumberByName = useMemo(() => {
     const map = new Map<string, number>();
@@ -40,13 +47,12 @@ export default function ProphetMuhammad() {
     return map;
   }, []);
 
-  const toggleExpand = (id: number) => {
-    setExpandedId(expandedId === id ? null : id);
-  };
-
   return (
     <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto min-h-screen">
-      <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
+      <div
+        ref={headerWrapperRef}
+        className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5"
+      >
         <header className="glass rounded-2xl px-2 py-4 flex items-center justify-between gap-4 max-w-2xl mx-auto card-shadow">
           <div className="flex items-center gap-4 min-w-0">
             <Link
@@ -132,24 +138,22 @@ export default function ProphetMuhammad() {
                       </p>
                     </div>
 
-                    <AnimatePresence>
-                      {expandedId === globalIndex && (
-                        <motion.div
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: 'auto', opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          className="overflow-hidden"
-                        >
-                          <div className="px-5 pb-6 pt-2 space-y-4 text-right" dir="rtl">
-                            <div className="bg-black/5 dark:bg-white/5 rounded-2xl p-4 border border-black/5 dark:border-white/5">
+                    {expandedId === globalIndex && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.2, ease: 'easeOut' }}
+                      >
+                          <div className="px-5 pb-6 pt-1 space-y-4 text-right" dir="rtl">
+                            <div className="pt-3 border-t border-black/5 dark:border-white/5">
                               <p className="text-lg text-black/80 dark:text-slate-300 leading-relaxed font-semibold whitespace-pre-wrap">
                                 {formatStoryContent(topic.content)}
                               </p>
                             </div>
 
                             {topic.references && topic.references.length > 0 && (
-                              <div className="space-y-3 pt-2">
-                                <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 px-1">
+                              <div className="space-y-3 pt-3 border-t border-emerald-500/15">
+                                <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
                                   <Sparkles size={14} />
                                   <span className="text-xs font-bold uppercase tracking-wider">من وحي القرآن الكريم</span>
                                 </div>
@@ -164,7 +168,7 @@ export default function ProphetMuhammad() {
                                   );
 
                                   return (
-                                    <div key={refIndex} className="bg-emerald-500/5 dark:bg-emerald-500/5 rounded-2xl p-4 border border-emerald-500/10">
+                                    <div key={refIndex} className={refIndex > 0 ? 'pt-3 border-t border-black/5 dark:border-white/5' : ''}>
                                       <QuranVerse text={ref.text} className="!my-0 !text-[22px] !leading-relaxed text-emerald-800 dark:text-emerald-300" />
                                       <div className="mt-3 flex items-center justify-end">
                                         {surahNum ? (
@@ -183,7 +187,6 @@ export default function ProphetMuhammad() {
                           </div>
                         </motion.div>
                       )}
-                    </AnimatePresence>
                   </motion.div>
                 );
               })}

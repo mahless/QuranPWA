@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Search, X, Book, Quote, Info, ChevronDown, Lightbulb, CheckCircle2, Heart, Sparkles } from 'lucide-react';
+import { Search, X, Book, Quote, Info, ChevronDown, ChevronUp, Lightbulb, CheckCircle2, Heart, Sparkles } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import hadithData from '../data/hadith/hadith01.json';
@@ -11,6 +11,8 @@ import HadithExplanationModal from '../components/HadithExplanationModal';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { useScrollLock } from '../hooks/useScrollLock';
 import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
+import { useAccordionScrollAnchor } from '../hooks/useAccordionScrollAnchor';
+import { useClampedOverflow } from '../hooks/useClampedOverflow';
 
 type HadithItem = (typeof hadithData)[number];
 
@@ -35,9 +37,20 @@ export default function Hadith() {
     return Number.isFinite(rawId) && rawId > 0 ? rawId : null;
   }, [searchParams]);
 
+  const {
+    expandedId,
+    setExpandedId,
+    headerWrapperRef,
+    toggleExpand,
+    scrollElementBelowHeader,
+  } = useAccordionScrollAnchor<number>({
+    elementIdPrefix: 'hadith-',
+  });
+
   useEffect(() => {
     setDisplayLimit(20);
-  }, [searchQuery, selectedBook, showOnlyFavorites]);
+    setExpandedId(null);
+  }, [searchQuery, selectedBook, showOnlyFavorites, setExpandedId]);
 
   const books = useMemo(() => {
     return ['الكل', ...Array.from(new Set(hadithData.map(h => h.book)))];
@@ -79,6 +92,12 @@ export default function Hadith() {
     return results;
   }, [searchQuery, selectedBook, showOnlyFavorites, favoriteHadiths]);
 
+  const displayedHadiths = useMemo(() => {
+    return filteredHadiths.slice(0, displayLimit);
+  }, [filteredHadiths, displayLimit]);
+
+  const { overflowingIds, registerTextRef } = useClampedOverflow<number>(expandedId, [displayedHadiths]);
+
   useEffect(() => {
     if (!focusedHadithId) return;
     const idx = filteredHadiths.findIndex((h) => h.id === focusedHadithId);
@@ -88,21 +107,20 @@ export default function Hadith() {
       return;
     }
     const timer = window.setTimeout(() => {
-      const el = document.getElementById(`hadith-${focusedHadithId}`);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (overflowingIds.has(focusedHadithId)) {
+        setExpandedId(focusedHadithId);
       }
+      scrollElementBelowHeader(focusedHadithId);
     }, 150);
     return () => window.clearTimeout(timer);
-  }, [focusedHadithId, filteredHadiths, displayLimit]);
-
-  const displayedHadiths = useMemo(() => {
-    return filteredHadiths.slice(0, displayLimit);
-  }, [filteredHadiths, displayLimit]);
+  }, [focusedHadithId, filteredHadiths, displayLimit, overflowingIds, scrollElementBelowHeader, setExpandedId]);
 
   return (
     <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto min-h-screen">
-      <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
+      <div
+        ref={headerWrapperRef}
+        className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5"
+      >
         <header className="glass rounded-2xl px-2.5 py-4 flex items-center gap-3 max-w-2xl mx-auto card-shadow overflow-hidden">
           <button 
             type="button"
@@ -242,6 +260,8 @@ export default function Hadith() {
             {displayedHadiths.map((h, idx) => {
               const isFav = favoriteHadiths.includes(h.id);
               const isFocused = focusedHadithId === h.id;
+              const isExpanded = expandedId === h.id;
+              const isExpandable = overflowingIds.has(h.id) || isExpanded;
               return (
                 <motion.div
                   id={`hadith-${h.id}`}
@@ -281,16 +301,43 @@ export default function Hadith() {
                   </div>
 
                   <div className="space-y-3">
-                    <div className="flex gap-2">
-                      <Quote size={18} className="text-emerald-500 shrink-0 mt-1 opacity-40" />
-                      <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300 leading-normal">
-                        {formatHadithContent(h.chapter, { inheritFontSize: false, compact: true })}
-                      </h3>
+                    <div
+                      onClick={() => isExpandable && toggleExpand(h.id)}
+                      className={`space-y-2 ${isExpandable ? 'cursor-pointer' : ''}`}
+                    >
+                      <div className="flex gap-2">
+                        <Quote size={18} className="text-emerald-500 shrink-0 mt-1 opacity-40" />
+                        <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300 leading-normal flex-1">
+                          {formatHadithContent(h.chapter, { inheritFontSize: false, compact: true })}
+                        </h3>
+                      </div>
+                      
+                      <p
+                        ref={registerTextRef(h.id)}
+                        className={`hadith-text text-xl sm:text-[22px] font-medium text-slate-800 dark:text-slate-100 py-2 ${
+                          !isExpanded ? 'line-clamp-6' : ''
+                        }`}
+                      >
+                        {formatHadithContent(h.hadith)}
+                      </p>
+
+                      {isExpandable && (
+                        <div className="flex justify-center">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleExpand(h.id);
+                            }}
+                            aria-expanded={isExpanded}
+                            className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-600 dark:text-emerald-400 py-1 px-2 rounded-full active:scale-95 transition-transform"
+                          >
+                            <span>{isExpanded ? 'طي الحديث' : 'عرض الحديث كاملاً'}</span>
+                            {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                          </button>
+                        </div>
+                      )}
                     </div>
-                    
-                    <p className="hadith-text text-xl sm:text-[22px] font-medium text-slate-800 dark:text-slate-100 py-2">
-                      {formatHadithContent(h.hadith)}
-                    </p>
 
                     <div className="flex items-center justify-between gap-2 pt-4 border-t border-slate-100 dark:border-slate-800">
                       <div className="flex items-center gap-2 min-w-0">
@@ -310,7 +357,7 @@ export default function Hadith() {
                   </div>
                   
                   {/* Decoration */}
-                  <div className="absolute -bottom-8 -left-8 w-24 h-24 bg-emerald-500/5 rounded-full blur-2xl" />
+                  <div className="pointer-events-none absolute -bottom-8 -left-8 w-24 h-24 bg-emerald-500/5 rounded-full blur-2xl" />
                 </motion.div>
               );
             })}

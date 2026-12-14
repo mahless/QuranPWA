@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { ArrowRight, ChevronDown, ChevronUp, Check, RotateCcw } from 'lucide-react';
 import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import azkarData from '../data/azkar.json';
@@ -7,6 +7,8 @@ import QuranVerse from '../components/QuranVerse';
 import { getAzkarButtonLabel, getLocalDateKey } from '../utils/arabicUtils';
 import { formatStoryContent } from '../utils/textFormatters';
 import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
+import { useAccordionScrollAnchor } from '../hooks/useAccordionScrollAnchor';
+import { useClampedOverflow } from '../hooks/useClampedOverflow';
 
 type AzkarCategory = 'morning_evening' | 'sleep' | 'waking_up' | 'food' | 'home' | 'washroom' | 'clothing' | 'travel' | 'general' | 'quick';
 
@@ -52,7 +54,29 @@ export default function Azkar() {
 
   const [counts, setCounts] = useState<Record<number, number>>(() => readStoredCounts(storageKey));
 
-  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const {
+    expandedId,
+    setExpandedId,
+    headerWrapperRef,
+    toggleExpand,
+    scrollElementBelowHeader,
+  } = useAccordionScrollAnchor({
+    elementIdPrefix: 'zikr-',
+  });
+
+  // Dynamic Quick Azkar Logic
+  const getQuickData = () => {
+    if (selectedCategory === 'quick') {
+      const timeData = isMorning ? (azkarData as any).quick_morning : (azkarData as any).quick_evening;
+      return (timeData as AzkarItem[]) || [];
+    }
+    
+    return ((azkarData as any)[selectedCategory] as AzkarItem[]) || [];
+  };
+
+  let data = getQuickData();
+
+  const { overflowingIds, registerTextRef } = useClampedOverflow<number>(expandedId, [selectedCategory, data.length]);
 
   useEffect(() => {
     setCounts(readStoredCounts(storageKey));
@@ -69,25 +93,13 @@ export default function Azkar() {
   useEffect(() => {
     if (focusedZikrId === null) return;
     const timer = window.setTimeout(() => {
-      const el = document.getElementById(`zikr-${focusedZikrId}`);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (overflowingIds.has(focusedZikrId)) {
+        setExpandedId(focusedZikrId);
       }
+      scrollElementBelowHeader(focusedZikrId);
     }, 150);
     return () => window.clearTimeout(timer);
-  }, [focusedZikrId]);
-
-  // Dynamic Quick Azkar Logic
-  const getQuickData = () => {
-    if (selectedCategory === 'quick') {
-      const timeData = isMorning ? (azkarData as any).quick_morning : (azkarData as any).quick_evening;
-      return (timeData as AzkarItem[]) || [];
-    }
-    
-    return ((azkarData as any)[selectedCategory] as AzkarItem[]) || [];
-  };
-
-  let data = getQuickData();
+  }, [focusedZikrId, overflowingIds, scrollElementBelowHeader, setExpandedId]);
 
   // Progress Calculation
   const totalItems = data.length;
@@ -153,10 +165,6 @@ export default function Azkar() {
 
   const header = getHeaderInfo();
 
-  const toggleExpand = (id: number) => {
-    setExpandedId(expandedId === id ? null : id);
-  };
-
   const incrementCount = (id: number, target: number) => {
     const current = counts[id] || 0;
     if (current < target) {
@@ -173,7 +181,10 @@ export default function Azkar() {
 
   return (
     <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto min-h-screen">
-      <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5">
+      <div
+        ref={headerWrapperRef}
+        className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5"
+      >
         <header className="glass rounded-2xl px-2 py-3 flex flex-col gap-2 max-w-2xl mx-auto card-shadow overflow-hidden">
           <div className="flex items-center gap-3 w-full px-2 min-w-0">
             <button 
@@ -219,6 +230,9 @@ export default function Azkar() {
           const currentCount = counts[zikr.id] || 0;
           const isDone = currentCount === zikr.count;
           const isFocused = focusedZikrId === zikr.id;
+          const isExpanded = expandedId === zikr.id;
+          const isLongText = overflowingIds.has(zikr.id);
+          const isExpandable = Boolean(zikr.reward) || isLongText || isExpanded;
 
           return (
             <motion.div
@@ -235,21 +249,40 @@ export default function Azkar() {
               }`}
             >
               <div 
-                className="p-4 pt-6 cursor-pointer relative"
-                onClick={() => toggleExpand(zikr.id)}
+                className={`p-4 pt-6 relative ${isExpandable ? 'cursor-pointer' : ''}`}
+                onClick={() => isExpandable && toggleExpand(zikr.id)}
               >
-                {zikr.reward && (
-                  <div className="absolute top-4 left-4 w-8 h-8 rounded-full flex items-center justify-center text-black/20 dark:text-white/20">
-                    {expandedId === zikr.id ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+                {isExpandable && (
+                  <div className="absolute top-4 left-4 w-8 h-8 rounded-full flex items-center justify-center text-black/30 dark:text-white/30">
+                    {isExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
                   </div>
                 )}
 
                 {zikr.isVerse ? (
-                  <QuranVerse text={zikr.text} className="!text-2xl !my-0.5" />
+                  <QuranVerse
+                    text={zikr.text}
+                    clampToSixLines={!isExpanded}
+                    textRef={registerTextRef(zikr.id)}
+                    className={`!text-2xl !my-0.5 ${isExpandable ? 'px-7' : ''}`}
+                  />
                 ) : (
-                  <p dir="rtl" className={`text-right text-sm font-bold text-black/80 dark:text-slate-200 leading-relaxed whitespace-pre-wrap ${zikr.reward ? 'pl-8' : ''}`}>
+                  <p
+                    ref={registerTextRef(zikr.id)}
+                    dir="rtl"
+                    className={`text-right text-sm font-bold text-black/80 dark:text-slate-200 leading-relaxed whitespace-pre-wrap ${
+                      isExpandable ? 'pl-8' : ''
+                    } ${!isExpanded ? 'line-clamp-6' : ''}`}
+                  >
                     {formatStoryContent(zikr.text)}
                   </p>
+                )}
+
+                {isLongText && !isExpanded && (
+                  <div className="mt-2 flex justify-center">
+                    <span className="text-xs font-black text-emerald-600 dark:text-emerald-400">
+                      اضغط لعرض الذكر كاملاً
+                    </span>
+                  </div>
                 )}
                 
                 {zikr.note && (
@@ -296,25 +329,22 @@ export default function Azkar() {
                 )}
               </div>
 
-              <AnimatePresence>
-                {expandedId === zikr.id && zikr.reward && (
-                  <motion.div
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: 'auto', opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    className="overflow-hidden"
-                  >
-                    <div className="px-5 pb-6 pt-0" dir="rtl">
-                      <div className="bg-emerald-500/5 dark:bg-emerald-500/5 rounded-2xl p-4 border border-emerald-500/10">
-                        <p className="text-xs font-bold text-emerald-600/60 dark:text-emerald-400/60 uppercase tracking-widest mb-2">فضل الذكر</p>
-                        <p className="text-xs text-emerald-800 dark:text-emerald-300 leading-relaxed font-medium">
-                          {formatStoryContent(zikr.reward)}
-                        </p>
-                      </div>
+              {expandedId === zikr.id && zikr.reward && (
+                <motion.div
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2, ease: 'easeOut' }}
+                >
+                  <div className="px-5 pb-5 pt-1" dir="rtl">
+                    <div className="pt-3.5 border-t border-black/5 dark:border-white/5">
+                      <p className="text-xs font-bold text-emerald-600/70 dark:text-emerald-400/70 uppercase tracking-widest mb-1.5">فضل الذكر</p>
+                      <p className="text-xs text-emerald-800 dark:text-emerald-300 leading-relaxed font-medium">
+                        {formatStoryContent(zikr.reward)}
+                      </p>
                     </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                  </div>
+                </motion.div>
+              )}
             </motion.div>
           );
         })}
