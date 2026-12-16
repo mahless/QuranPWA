@@ -22,8 +22,18 @@ import { useWirdStore } from '../store/useWirdStore';
 import { formatPeaceBeUponHim } from '../utils/textFormatters';
 import VerseExplanationModal from '../components/VerseExplanationModal';
 import { resolveVerseSurahName, formatJuzLabel, isAyahInVerseRanges } from '../utils/arabicUtils';
-import { isJuz30FullPage, resolveSurahRange, JUZ_30_NUMBER, JUZ_30_START_SURAH } from '../utils/quranRangeUtils';
+import {
+  isJuz30FullPage,
+  resolveSurahRange,
+  resolveJuzForVerse,
+  resolveActiveVerseFromAnchors,
+  shouldShowInlineJuzBanner,
+  JUZ_30_NUMBER,
+  JUZ_30_START_SURAH,
+  VerseScrollAnchor,
+} from '../utils/quranRangeUtils';
 import { getGlobalVerseIndex, getNextWirdRange, getWirdPortionOption, TOTAL_VERSES } from '../utils/wirdUtils';
+import { SCROLL_TO_TOP_EVENT } from '../utils/scrollTopUtils';
 import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
 
 export default function SurahDetails() {
@@ -79,10 +89,13 @@ export default function SurahDetails() {
   const [loading, setLoading] = useState(true);
   const [isFocusMode, setIsFocusMode] = useState(false);
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
-  const [lastScrollY, setLastScrollY] = useState(0);
+  const lastScrollYRef = useRef(0);
+  const isProgrammaticScrollRef = useRef(false);
+  const programmaticScrollTimeoutRef = useRef<number | null>(null);
   const [localSearchQuery, setLocalSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [hasInitialScrolled, setHasInitialScrolled] = useState(false);
+  const hasInitialScrolledRef = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const [activeVerse, setActiveVerse] = useState<{surahId: number, number: number} | null>(null);
   const activeVerseRef = useRef<{surahId: number, number: number} | null>(null);
@@ -101,22 +114,16 @@ export default function SurahDetails() {
     ? (surahsData as any[]).find(s => s.number === activeVerse.surahId) || surahMetadata
     : surahMetadata;
 
+  const parsedTargetVerse = useMemo(() => {
+    const n = targetVerse ? parseInt(targetVerse, 10) : NaN;
+    return Number.isFinite(n) && n >= 1 ? n : null;
+  }, [targetVerse]);
 
-  const currentJuz = useMemo(() => {
-    if (isJuz30Page) return JUZ_30_NUMBER;
-    if (!surahMetadata || verses.length === 0) return null;
-    const refVerse = activeVerse || (verses as any)[0];
-    
-    // Find the highest juz number that starts at or before the current surah/ayah
-    const juz = [...juzMapping].sort((a, b) => b.juz - a.juz).find(j => {
-      if (j.surah < refVerse.surahId) return true;
-      if (j.surah === refVerse.surahId) return j.ayah <= refVerse.number;
-      return false;
-    });
-    
-    return juz ? juz.juz : null;
-  }, [isJuz30Page, surahMetadata, verses, activeVerse]);
-  
+  const parsedStartAyah = useMemo(() => {
+    const n = startAyahParam ? parseInt(startAyahParam, 10) : NaN;
+    return Number.isFinite(n) && n >= 1 ? n : null;
+  }, [startAyahParam]);
+
   // Auto Scroll States
   const [isAutoScrolling, setIsAutoScrolling] = useState(false);
   const [scrollSpeed, setScrollSpeed] = useState<5 | 10 | 15>(5); // pixels per second
@@ -136,65 +143,110 @@ export default function SurahDetails() {
   };
 
   useEffect(() => {
+    hasInitialScrolledRef.current = false;
     setHasInitialScrolled(false);
     setActiveVerse(null);
     setIsAutoScrolling(false);
+    setIsHeaderVisible(true);
+    lastScrollYRef.current = 0;
     window.scrollTo(0, 0);
   }, [id, location.search]);
 
   useEffect(() => {
     const handleScroll = () => {
-      if (window.scrollY > lastScrollY && window.scrollY > 100) {
+      const currentScrollY = window.scrollY;
+      if (isProgrammaticScrollRef.current) {
+        lastScrollYRef.current = currentScrollY;
+        setIsHeaderVisible(true);
+        return;
+      }
+
+      if (currentScrollY > lastScrollYRef.current && currentScrollY > 100) {
         setIsHeaderVisible(false);
       } else {
         setIsHeaderVisible(true);
       }
-      setLastScrollY(window.scrollY);
+      lastScrollYRef.current = currentScrollY;
     };
 
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [lastScrollY]);
+    const handleGlobalScrollToTop = () => {
+      setIsAutoScrolling(false);
+      isProgrammaticScrollRef.current = true;
+      setIsHeaderVisible(true);
+      if (programmaticScrollTimeoutRef.current !== null) {
+        window.clearTimeout(programmaticScrollTimeoutRef.current);
+      }
+      programmaticScrollTimeoutRef.current = window.setTimeout(() => {
+        isProgrammaticScrollRef.current = false;
+        lastScrollYRef.current = window.scrollY;
+      }, 900);
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener(SCROLL_TO_TOP_EVENT, handleGlobalScrollToTop);
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener(SCROLL_TO_TOP_EVENT, handleGlobalScrollToTop);
+      if (programmaticScrollTimeoutRef.current !== null) {
+        window.clearTimeout(programmaticScrollTimeoutRef.current);
+      }
+    };
+  }, []);
 
   // Track active verse for dynamic Surah / Juz update
   useEffect(() => {
-    const handleScrollForJuz = () => {
-      const x = window.innerWidth / 2;
-      const y = window.innerHeight / 2;
-      const element = document.elementFromPoint(x, y);
-      
-      if (element) {
-        let current: HTMLElement | null = element as HTMLElement;
-        while (current && (!current.id || (!current.id.startsWith('verse-') && !current.id.startsWith('surah-header-')))) {
-          current = current.parentElement;
-        }
-        
-        if (current) {
-          const idStr = current.id;
-          const prevActive = activeVerseRef.current;
-          if (idStr.startsWith('verse-')) {
-            const parts = idStr.split('-');
-            const sId = parseInt(parts[1].substring(1));
-            const vNum = parseInt(parts[2].substring(1));
-            
-            if (!prevActive || prevActive.surahId !== sId || prevActive.number !== vNum) {
-              setActiveVerse({ surahId: sId, number: vNum });
-            }
-          } else if (idStr.startsWith('surah-header-')) {
-            const sId = parseInt(idStr.replace('surah-header-', ''));
-            if (!prevActive || prevActive.surahId !== sId) {
-              setActiveVerse({ surahId: sId, number: 1 });
-            }
-          }
-        }
+    let rafId: number | null = null;
+
+    const updateActiveVerseFromLayout = () => {
+      rafId = null;
+      if (isProgrammaticScrollRef.current) return;
+      if (parsedTargetVerse && !hasInitialScrolledRef.current) return;
+
+      const root = containerRef.current;
+      if (!root) return;
+
+      const verseElements = root.querySelectorAll<HTMLElement>('[id^="verse-"]');
+      if (verseElements.length === 0) return;
+
+      const anchors: VerseScrollAnchor[] = [];
+      for (let i = 0; i < verseElements.length; i++) {
+        const el = verseElements[i];
+        const match = /^verse-s(\d+)-v(\d+)$/.exec(el.id);
+        if (!match) continue;
+        const rect = el.getBoundingClientRect();
+        anchors.push({
+          surahId: parseInt(match[1], 10),
+          number: parseInt(match[2], 10),
+          top: rect.top,
+          bottom: rect.bottom,
+        });
+      }
+
+      const anchorY = window.innerHeight * 0.45;
+      const nextActive = resolveActiveVerseFromAnchors(anchors, anchorY, window.scrollY);
+      if (!nextActive) return;
+
+      const prevActive = activeVerseRef.current;
+      if (!prevActive || prevActive.surahId !== nextActive.surahId || prevActive.number !== nextActive.number) {
+        setActiveVerse(nextActive);
       }
     };
 
+    const handleScrollForJuz = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(updateActiveVerseFromLayout);
+    };
+
     window.addEventListener('scroll', handleScrollForJuz, { passive: true });
+    window.addEventListener('resize', handleScrollForJuz, { passive: true });
     handleScrollForJuz();
-    
-    return () => window.removeEventListener('scroll', handleScrollForJuz);
-  }, [verses]);
+
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', handleScrollForJuz);
+      window.removeEventListener('resize', handleScrollForJuz);
+    };
+  }, [verses, loading, isFocusMode, startAyahParam, endSurahParam, endAyahParam, localSearchQuery, parsedTargetVerse]);
 
   // Auto Scroll Logic
   useEffect(() => {
@@ -413,21 +465,33 @@ export default function SurahDetails() {
 
   // Scroll to target verse when loading finished
   useEffect(() => {
-    if (!loading && verses.length > 0 && targetVerse && !hasInitialScrolled) {
-      setTimeout(() => {
-        const element = document.getElementById(`verse-s${surahMetadata?.number}-v${targetVerse}`);
+    if (!loading && verses.length > 0 && parsedTargetVerse && surahMetadata && !hasInitialScrolled) {
+      const jumpTimer = window.setTimeout(() => {
+        const element = document.getElementById(`verse-s${surahMetadata.number}-v${parsedTargetVerse}`);
         if (element) {
-          element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          isProgrammaticScrollRef.current = true;
+          setIsHeaderVisible(true);
+          setActiveVerse({ surahId: surahMetadata.number, number: parsedTargetVerse });
+          element.scrollIntoView({ behavior: 'auto', block: 'center' });
           // Highlight the verse briefly
           element.classList.add('bg-amber-200/40', 'dark:bg-amber-900/30', 'rounded', 'px-1');
-          setTimeout(() => {
+          window.setTimeout(() => {
             element.classList.remove('bg-amber-200/40', 'dark:bg-amber-900/30', 'rounded', 'px-1');
           }, 3000);
+          if (programmaticScrollTimeoutRef.current !== null) {
+            window.clearTimeout(programmaticScrollTimeoutRef.current);
+          }
+          programmaticScrollTimeoutRef.current = window.setTimeout(() => {
+            isProgrammaticScrollRef.current = false;
+            lastScrollYRef.current = window.scrollY;
+          }, 300);
+          hasInitialScrolledRef.current = true;
           setHasInitialScrolled(true);
         }
-      }, 500); // Small delay to ensure rendering is complete
+      }, 150);
+      return () => window.clearTimeout(jumpTimer);
     }
-  }, [loading, verses, targetVerse, hasInitialScrolled, surahMetadata]);
+  }, [loading, verses, parsedTargetVerse, hasInitialScrolled, surahMetadata]);
 
   const displayedVerses = useMemo(() => {
     let filtered = verses as unknown as VerseWithSurah[];
@@ -465,6 +529,43 @@ export default function SurahDetails() {
       return true;
     });
   }, [displayedVerses, isFocusMode, startAyahParam]);
+
+  const currentJuz = useMemo(() => {
+    if (isJuz30Page) return JUZ_30_NUMBER;
+    if (!surahMetadata) return null;
+
+    if (activeVerse) {
+      return resolveJuzForVerse(activeVerse.surahId, activeVerse.number);
+    }
+
+    if (parsedTargetVerse && !hasInitialScrolled) {
+      return resolveJuzForVerse(surahMetadata.number, parsedTargetVerse);
+    }
+
+    const firstVisibleVerse =
+      renderedVerses[0] ||
+      displayedVerses.find((v) => v.number >= 1) ||
+      verses.find((v) => v.number >= 1);
+
+    if (firstVisibleVerse) {
+      return resolveJuzForVerse(firstVisibleVerse.surahId, firstVisibleVerse.number);
+    }
+
+    return resolveJuzForVerse(
+      surahMetadata.number,
+      parsedStartAyah ?? parsedTargetVerse ?? 1
+    );
+  }, [
+    isJuz30Page,
+    surahMetadata,
+    activeVerse,
+    parsedTargetVerse,
+    parsedStartAyah,
+    hasInitialScrolled,
+    renderedVerses,
+    displayedVerses,
+    verses,
+  ]);
 
   if (!surahMetadata || !headerSurahMetadata) {
     return (
@@ -721,6 +822,7 @@ export default function SurahDetails() {
                 <div className="mb-1 border-b border-primary/10 pb-2 pt-1 flex justify-center items-center w-full max-w-full overflow-hidden">
                   {surahMetadata.number === 1 ? (
                     <span
+                      id="verse-s1-v1"
                       className="quran-text quran-text-center !text-primary dark:!text-emerald-400 drop-shadow-sm leading-tight px-2 sm:px-4 mx-auto block text-center max-w-full"
                       style={{ fontSize: `min(${fontSize}px, 11vw)`, maxWidth: '100%' }}
                     >
@@ -764,9 +866,18 @@ export default function SurahDetails() {
                     localSearchQuery.length <= 1
                   );
                   
-                  const juz = juzMapping.find(
-                    j => j.surah === verse.surahId && j.ayah === verse.number && (j.ayah > 1 || surahChanged)
+                  const rawJuz = juzMapping.find(
+                    j => j.surah === verse.surahId && j.ayah === verse.number
                   );
+                  const juz = shouldShowInlineJuzBanner({
+                    juzEntry: rawJuz,
+                    isFocusMode,
+                    isFirstRendered: idx === 0,
+                    isSurahChanged: surahChanged,
+                    hasStartAyahParam: Boolean(startAyahParam),
+                  })
+                    ? rawJuz
+                    : undefined;
                   
                   return (
                     <React.Fragment key={`${verse.surahId}-${verse.number}`}>
@@ -793,7 +904,7 @@ export default function SurahDetails() {
                         </div>
                       )}
 
-                      {juz && !isFocusMode && (() => {
+                      {juz && (() => {
                         const bookmarked = isJuzBookmarked(juz.juz);
                         return (
                           <div className="w-full flex items-center justify-center my-6">

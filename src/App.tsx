@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'r
 import { AnimatePresence, motion } from 'framer-motion';
 import BottomNav from './components/BottomNav';
 import ScrollToTop from './components/ScrollToTop';
+import ScrollToTopButton from './components/ScrollToTopButton';
 import HistoryGuard from './components/HistoryGuard';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
@@ -385,6 +386,7 @@ function AppContent() {
       </RouteErrorBoundary>
       <OfflineIndicator />
       <PWAInstallButton variant="floating" />
+      <ScrollToTopButton />
       <BottomNav />
 
       {/* Bottom safe area background (to ensure area below nav is solid) */}
