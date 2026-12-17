@@ -108,7 +108,6 @@ const VerseSearch = safeLazy(() => import('./pages/VerseSearch'));
 const Ruqyah = safeLazy(() => import('./pages/Ruqyah'));
 const Hadith = safeLazy(() => import('./pages/Hadith'));
 const HeartMessagePage = safeLazy(() => import('./pages/HeartMessagePage'));
-const AdminStats = safeLazy(() => import('./pages/AdminStats'));
 
 const PageTransition = ({ children, location }: { children: React.ReactNode; location: any }) => {
   return (
@@ -296,25 +295,6 @@ function AppContent() {
   }, []);
 
   React.useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const runPresenceSync = () => {
-      if (!navigator.onLine) return;
-      void import('./services/userPresenceService')
-        .then((mod) => mod.syncDailyUserPresenceSafe())
-        .catch(() => {});
-    };
-
-    const timer = window.setTimeout(runPresenceSync, 2000);
-    window.addEventListener('online', runPresenceSync);
-
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('online', runPresenceSync);
-    };
-  }, []);
-
-  React.useEffect(() => {
     if (import.meta.env.DEV) return;
     if (typeof window === 'undefined' || !navigator.onLine) return;
 
@@ -399,7 +379,6 @@ function AppContent() {
               <Route path="/verse-search" element={<VerseSearch />} />
               <Route path="/library/hadith" element={<Hadith />} />
               <Route path="/heart-message" element={<HeartMessagePage />} />
-              <Route path="/admin-stats" element={<AdminStats />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </PageTransition>
