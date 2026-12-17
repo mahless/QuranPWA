@@ -79,7 +79,7 @@
     color-scheme: light;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
+    text-rendering: auto;
     -webkit-text-size-adjust: 100%;
     -moz-text-size-adjust: 100%;
     text-size-adjust: 100%;
@@ -127,35 +127,33 @@
   }
 }
 
-@layer utilities {
-
+@layer components {
   .quran-text,
   .quran-text-center {
     font-family: var(--font-quran);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
+    text-rendering: auto;
     /* Combined required OpenType features for Madinah Mushaf V2 compatibility */
     font-feature-settings: "liga" on, "calt" on, "cv01" on, "locl" on;
+    letter-spacing: 0;
+    word-break: normal;
     max-width: 100%;
     overflow-wrap: break-word;
   }
 
   .quran-text {
     /* Balanced Mushaf line-height so rows sit close without overlapping tashkeel */
-    @apply leading-[1.72] text-[#000000] text-justify;
+    @apply leading-[1.72] text-[#000000] text-right px-1.5 sm:px-3;
     font-size: 28px;
-    /* Traditional Paper Mushaf Justification */
-    text-justify: inter-word;
-    text-align-last: center;
-    /* Bias the justification algorithm to compress spaces before wrapping to a new line */
-    word-spacing: -0.1em;
+    /* Natural RTL alignment avoids Android Chrome justification bugs that split Arabic words */
+    text-align: start;
+    word-spacing: normal;
   }
 
   /* This is now mostly an alias, if they explicitly want non-justified centered text */
   .quran-text-center {
     @apply !text-center leading-[1.72];
-    text-justify: none;
     text-align-last: center;
   }
 
@@ -168,7 +166,7 @@
     font-weight: normal;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
+    text-rendering: auto;
     font-feature-settings: "liga" on, "calt" on, "cv01" on, "locl" on;
   }
 
@@ -176,13 +174,16 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
-    @apply leading-relaxed text-justify;
-    text-justify: inter-word;
-    text-align-last: center;
+    text-rendering: auto;
+    @apply leading-relaxed text-right;
+    letter-spacing: 0;
+    word-spacing: normal;
     max-width: 100%;
     overflow-wrap: break-word;
   }
+}
+
+@layer utilities {
 
   /* Add subtle breathing room before Quranic stop marks without touching preceding tashkeel */
   .quran-stop-mark {
