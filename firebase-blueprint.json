@@ -1,0 +1,67 @@
+{
+  "entities": {
+    "AppUserPresence": {
+      "title": "AppUserPresence",
+      "description": "Anonymous device presence record containing no PII, used strictly to count unique app users and daily active devices.",
+      "type": "object",
+      "properties": {
+        "deviceId": {
+          "type": "string",
+          "description": "Client-generated opaque random device identifier.",
+          "minLength": 16,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "firstSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when this device was first recorded."
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest daily check-in from this device."
+        },
+        "lastActiveDate": {
+          "type": "string",
+          "description": "Local YYYY-MM-DD calendar date of the latest check-in.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "isStandalone": {
+          "type": "boolean",
+          "description": "Whether the app was opened as an installed PWA or in a regular browser tab."
+        },
+        "appVersion": {
+          "type": "string",
+          "description": "Application release version string.",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "deviceLabel": {
+          "type": "string",
+          "description": "Human-readable non-PII device type or model label (e.g. iPhone (iOS), Android · SM-S918B).",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "deviceId",
+        "firstSeenAt",
+        "lastSeenAt",
+        "lastActiveDate",
+        "isStandalone",
+        "appVersion"
+      ]
+    }
+  },
+  "firestore": {
+    "/app_users/{deviceId}": {
+      "schema": {
+        "$ref": "#/entities/AppUserPresence"
+      },
+      "description": "Collection of anonymous device presence documents for counting total and daily active users."
+    }
+  }
+}
