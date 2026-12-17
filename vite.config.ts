@@ -131,9 +131,6 @@ export default defineConfig(() => {
         output: {
           manualChunks: (id) => {
             if (id.includes('node_modules')) {
-              if (id.includes('node_modules/firebase') || id.includes('@firebase')) {
-                return 'firebase';
-              }
               return 'vendor';
             }
           },
