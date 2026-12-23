@@ -22,8 +22,8 @@ const hadithDaily = JSON.parse(
   explanation: string;
 }>;
 
-test('all 475 hadiths exist sequentially with enriched 10-15 line Arabic explanations', () => {
-  assert.equal(hadith01.length, 475);
+test('all 476 hadiths exist sequentially with enriched 10-15 line Arabic explanations', () => {
+  assert.equal(hadith01.length, 476);
   const seenIds = new Set<number>();
   let totalChars = 0;
 
