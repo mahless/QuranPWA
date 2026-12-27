@@ -10,6 +10,8 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { useStore } from './store/useStore';
 import { syncOfflineAssets } from './utils/offlineCache';
 import { isChunkLoadErrorMessage, recoverFromChunkError } from './utils/pwaUpdate';
+import { useWakeLock } from './hooks/useWakeLock';
+import { isReadingRoute } from './utils/wakeLockUtils';
 
 let devReloadScheduled = false;
 const devImporters: Array<() => Promise<unknown>> = [];
@@ -190,9 +192,11 @@ class RouteErrorBoundaryInner extends React.Component<
 }
 
 function AppContent() {
-  const { theme, uiFontSize, resetModalCount } = useStore();
+  const { theme, uiFontSize, keepScreenAwake, resetModalCount } = useStore();
   const [isDark, setIsDark] = useState(false);
   const location = useLocation();
+
+  useWakeLock(keepScreenAwake && isReadingRoute(location.pathname));
 
   React.useEffect(() => {
     const root = window.document.documentElement;

@@ -126,18 +126,20 @@ export default function SurahDetails() {
 
   // Auto Scroll States
   const [isAutoScrolling, setIsAutoScrolling] = useState(false);
-  const [scrollSpeed, setScrollSpeed] = useState<5 | 10 | 15>(5); // pixels per second
+  const [scrollSpeed, setScrollSpeed] = useState<5 | 10 | 15 | 20>(5); // pixels per second
 
   const speedLabels: Record<number, string> = {
     5: 'بطيء',
     10: 'متوسط',
-    15: 'سريع'
+    15: 'سريع',
+    20: 'سريع جداً'
   };
 
   const cycleSpeed = () => {
     setScrollSpeed(prev => {
       if (prev === 5) return 10;
       if (prev === 10) return 15;
+      if (prev === 15) return 20;
       return 5;
     });
   };
@@ -1145,13 +1147,15 @@ export default function SurahDetails() {
               
               <button
                 onClick={cycleSpeed}
-                className="px-3 py-1.5 rounded-full bg-black/5 dark:bg-white/5 text-slate-700 dark:text-slate-300 font-bold text-sm active:bg-black/10 dark:active:bg-white/10 transition-colors flex items-center gap-2 min-w-[60px]"
-                title="سرعة التمرير"
+                className="px-3 py-1.5 rounded-full bg-black/5 dark:bg-white/5 text-slate-700 dark:text-slate-300 font-bold text-sm active:bg-black/10 dark:active:bg-white/10 transition-colors flex items-center gap-2 min-w-[64px]"
+                title={`سرعة التمرير: ${speedLabels[scrollSpeed]}`}
+                aria-label={`سرعة التمرير: ${speedLabels[scrollSpeed]}`}
               >
-                <div className="flex items-end gap-[2px] h-3">
+                <div className="flex items-end gap-[2px] h-3.5">
                   <div className={`w-[3px] rounded-full transition-all ${scrollSpeed >= 5 ? 'bg-primary dark:bg-emerald-400 h-1.5' : 'bg-slate-300 dark:bg-slate-600 h-1'}`} />
-                  <div className={`w-[3px] rounded-full transition-all ${scrollSpeed >= 10 ? 'bg-primary dark:bg-emerald-400 h-2.5' : 'bg-slate-300 dark:bg-slate-600 h-1'}`} />
-                  <div className={`w-[3px] rounded-full transition-all ${scrollSpeed >= 15 ? 'bg-primary dark:bg-emerald-400 h-3.5' : 'bg-slate-300 dark:bg-slate-600 h-1'}`} />
+                  <div className={`w-[3px] rounded-full transition-all ${scrollSpeed >= 10 ? 'bg-primary dark:bg-emerald-400 h-2' : 'bg-slate-300 dark:bg-slate-600 h-1'}`} />
+                  <div className={`w-[3px] rounded-full transition-all ${scrollSpeed >= 15 ? 'bg-primary dark:bg-emerald-400 h-2.5' : 'bg-slate-300 dark:bg-slate-600 h-1'}`} />
+                  <div className={`w-[3px] rounded-full transition-all ${scrollSpeed >= 20 ? 'bg-primary dark:bg-emerald-400 h-3.5' : 'bg-slate-300 dark:bg-slate-600 h-1'}`} />
                 </div>
                 <Zap size={10} className={isAutoScrolling ? 'text-amber-500 animate-pulse' : 'opacity-30'} />
               </button>

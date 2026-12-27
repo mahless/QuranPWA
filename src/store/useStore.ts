@@ -37,6 +37,7 @@ interface AppState {
   theme: 'light' | 'dark' | 'auto';
   fontSize: number;
   uiFontSize: number;
+  keepScreenAwake: boolean;
   lastReadSurah: number | null;
   bookmarks: Bookmark[];
   favoriteHadiths: number[];
@@ -44,6 +45,7 @@ interface AppState {
   setTheme: (theme: 'light' | 'dark' | 'auto') => void;
   setFontSize: (size: number) => void;
   setUiFontSize: (size: number) => void;
+  setKeepScreenAwake: (enabled: boolean) => void;
   setLastReadSurah: (surahNumber: number) => void;
   setSearchQuery: (query: string) => void;
   addBookmark: (bookmark: Omit<Bookmark, 'id' | 'timestamp' | 'fontSize'>) => void;
@@ -77,6 +79,7 @@ export const useStore = create<AppState>()(
       theme: 'auto',
       fontSize: 24,
       uiFontSize: 16,
+      keepScreenAwake: true,
       lastReadSurah: null,
       bookmarks: [],
       favoriteHadiths: [],
@@ -84,6 +87,7 @@ export const useStore = create<AppState>()(
       setTheme: (theme) => set({ theme }),
       setFontSize: (size) => set({ fontSize: size }),
       setUiFontSize: (size) => set({ uiFontSize: size }),
+      setKeepScreenAwake: (enabled) => set({ keepScreenAwake: enabled }),
       setLastReadSurah: (surahNumber) => set({ lastReadSurah: surahNumber }),
       setSearchQuery: (query) => set({ searchQuery: query }),
       addBookmark: (bookmark) => {

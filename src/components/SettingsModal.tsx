@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Settings, Sun, Moon, Type, Monitor, Download, Upload, HardDrive, CheckCircle2, AlertCircle } from 'lucide-react';
+import { X, Settings, Sun, Moon, Type, Monitor, Download, Upload, HardDrive, CheckCircle2, AlertCircle, Smartphone } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { useScrollLock } from '../hooks/useScrollLock';
@@ -11,6 +11,7 @@ import {
   getStoredBackupMeta,
   importBackupFromFile,
 } from '../utils/backupUtils';
+import { isWakeLockSupported, NavigatorWithWakeLock } from '../utils/wakeLockUtils';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -21,7 +22,15 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const { 
     theme, setTheme, 
     uiFontSize, setUiFontSize,
+    keepScreenAwake, setKeepScreenAwake,
   } = useStore();
+
+  const wakeLockSupported = React.useMemo(
+    () =>
+      typeof window !== 'undefined' &&
+      isWakeLockSupported(window.navigator as NavigatorWithWakeLock),
+    []
+  );
 
   const [backupMeta, setBackupMeta] = React.useState<BackupMeta | null>(() => getStoredBackupMeta());
   const [isExporting, setIsExporting] = React.useState(false);
@@ -211,6 +220,50 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
               <p className="text-xs text-center text-slate-400 dark:text-slate-500 py-2">
                 * ملاحظة: تغيير حجم الخط لا يؤثر على الآيات القرآنية
               </p>
+
+              <hr className="border-slate-100 dark:border-emerald-500/10 my-1" />
+
+              {/* Keep Screen Awake Settings */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                  <div className="shrink-0 min-w-[78px] sm:min-w-[88px] flex items-center gap-1.5 sm:gap-2 text-slate-600 dark:text-slate-300 font-bold">
+                    <Smartphone size={18} className="shrink-0" />
+                    <h3 className="text-sm whitespace-nowrap">إضاءة الشاشة</h3>
+                  </div>
+                  <div className="flex-1 min-w-0 flex p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl relative">
+                    {[
+                      { id: 'on', value: true, label: 'مفعّل' },
+                      { id: 'off', value: false, label: 'إيقاف' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={keepScreenAwake === opt.value}
+                        onClick={() => setKeepScreenAwake(opt.value)}
+                        className={`flex-1 flex items-center justify-center py-2.5 rounded-xl text-[10px] sm:text-xs font-black transition-all relative z-10 ${
+                          keepScreenAwake === opt.value
+                            ? 'text-primary dark:text-emerald-400'
+                            : 'text-slate-400 dark:text-slate-500 hover:text-slate-600'
+                        }`}
+                      >
+                        {keepScreenAwake === opt.value && (
+                          <motion.div
+                            layoutId="activeWakeLock"
+                            className="absolute inset-0 bg-white dark:bg-slate-700 rounded-xl shadow-sm -z-10"
+                            transition={{ type: 'spring', bounce: 0.2, duration: 0.6 }}
+                          />
+                        )}
+                        <span className="truncate">{opt.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <p className="text-xs text-center text-slate-400 dark:text-slate-500 leading-relaxed">
+                  {wakeLockSupported
+                    ? '* تظل الشاشة مضاءة تلقائياً أثناء قراءة القرآن والأذكار والقصص والأحاديث'
+                    : '* المتصفح الحالي لا يدعم إبقاء الشاشة مضاءة تلقائياً'}
+                </p>
+              </div>
 
               <hr className="border-slate-100 dark:border-emerald-500/10 my-1" />
 
