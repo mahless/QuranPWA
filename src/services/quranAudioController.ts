@@ -114,6 +114,7 @@ class QuranAudioController {
   private sleepTimerTimeoutId: number | null = null;
   private downloadAbortController: AbortController | null = null;
   private downloadsReconciled = false;
+  private shouldShowLoadingOnLoad = true;
 
   private revokeActiveBlobUrl() {
     if (this.activeBlobUrl) {
@@ -144,7 +145,10 @@ class QuranAudioController {
     audio.addEventListener('loadstart', () => {
       const state = useAudioStore.getState();
       if (!state.isOpen) return;
-      state.patchPlayback({ isLoading: true, error: null });
+      state.patchPlayback({
+        isLoading: this.shouldShowLoadingOnLoad,
+        error: null,
+      });
     });
 
     audio.addEventListener('loadedmetadata', () => {
@@ -503,8 +507,10 @@ class QuranAudioController {
     }
     this.activeSourceKey = sourceKey;
 
+    this.shouldShowLoadingOnLoad = autoPlay;
+
     store.patchPlayback({
-      isLoading: true,
+      isLoading: autoPlay,
       isPlayingFromOfflineCache: Boolean(cachedBlobUrl),
       currentAyah: startAyah,
       currentTime: 0,
@@ -513,6 +519,7 @@ class QuranAudioController {
       timingsAvailable: false,
     });
 
+    audio.preload = autoPlay ? 'auto' : 'metadata';
     audio.src = resolvedSrc;
     audio.playbackRate = useAudioStore.getState().playbackRate;
     audio.load();
@@ -594,8 +601,13 @@ class QuranAudioController {
     }
 
     try {
+      this.shouldShowLoadingOnLoad = true;
+      audio.preload = 'auto';
       audio.playbackRate = state.playbackRate;
-      state.patchPlayback({ error: null });
+      state.patchPlayback({
+        error: null,
+        isLoading: audio.readyState < 3,
+      });
       await audio.play();
     } catch {
       state.patchPlayback({ isPlaying: false, isLoading: false });

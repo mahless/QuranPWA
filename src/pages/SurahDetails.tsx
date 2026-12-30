@@ -267,11 +267,10 @@ export default function SurahDetails() {
       activePlaybackRange && activePlaybackRange.startSurah === surahMetadata.number
         ? activePlaybackRange.startAyah
         : 1;
-    setIsAutoScrolling(false);
     void quranAudioController.playSurah(surahMetadata.number, {
       startAyah,
       range: activePlaybackRange,
-      autoPlay: true,
+      autoPlay: false,
     });
   };
 
