@@ -35,6 +35,7 @@ import {
 import { getGlobalVerseIndex, getNextWirdRange, getWirdPortionOption, TOTAL_VERSES } from '../utils/wirdUtils';
 import { SCROLL_TO_TOP_EVENT } from '../utils/scrollTopUtils';
 import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
+import { computeFollowAyahScrollY } from '../utils/floatingLayoutUtils';
 import { useAudioStore } from '../store/useAudioStore';
 import { useReadingDockStore } from '../store/useReadingDockStore';
 import { quranAudioController } from '../services/quranAudioController';
@@ -63,6 +64,7 @@ export default function SurahDetails() {
   const audioAyah = useAudioStore((state) => state.currentAyah);
   const followRecitation = useAudioStore((state) => state.followRecitation);
   const lastAutoScrolledAyahKeyRef = useRef<string | null>(null);
+  const surahHeaderNavRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     isMarkingWirdRef.current = false;
@@ -230,11 +232,21 @@ export default function SurahDetails() {
 
     lastAutoScrolledAyahKeyRef.current = key;
     const rect = el.getBoundingClientRect();
-    const isComfortable = rect.top >= window.innerHeight * 0.18 && rect.bottom <= window.innerHeight * 0.72;
-    if (isComfortable) return;
+    const headerBottom = isHeaderVisible
+      ? surahHeaderNavRef.current?.getBoundingClientRect().bottom ?? null
+      : null;
+
+    const targetScrollY = computeFollowAyahScrollY({
+      currentScrollY: window.scrollY,
+      elementTop: rect.top,
+      viewportHeight: window.innerHeight,
+      scrollHeight: document.documentElement.scrollHeight,
+      headerBottom,
+    });
+    if (targetScrollY === null) return;
 
     isProgrammaticScrollRef.current = true;
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    window.scrollTo({ top: targetScrollY, behavior: 'smooth' });
     if (programmaticScrollTimeoutRef.current !== null) {
       window.clearTimeout(programmaticScrollTimeoutRef.current);
     }
@@ -242,7 +254,7 @@ export default function SurahDetails() {
       isProgrammaticScrollRef.current = false;
       lastScrollYRef.current = window.scrollY;
     }, 700);
-  }, [audioIsOpen, audioIsPlaying, followRecitation, audioSurahId, audioAyah]);
+  }, [audioIsOpen, audioIsPlaying, followRecitation, audioSurahId, audioAyah, isHeaderVisible]);
 
   const handleToggleSurahAudio = () => {
     if (!surahMetadata) return;
@@ -744,7 +756,10 @@ export default function SurahDetails() {
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
             className="fixed top-[max(1rem,env(safe-area-inset-top))] left-0 right-0 z-50 px-2 py-1.5"
           >
-            <nav className="glass rounded-2xl px-2 py-3 flex items-center justify-between gap-2 max-w-2xl mx-auto card-shadow overflow-hidden">
+            <nav
+              ref={surahHeaderNavRef}
+              className="glass rounded-2xl px-2 py-3 flex items-center justify-between gap-2 max-w-2xl mx-auto card-shadow overflow-hidden"
+            >
               <div className="flex items-center gap-0 min-w-0 flex-1">
                 <button
                   onClick={() => navigate(-1)}

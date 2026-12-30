@@ -83,3 +83,46 @@ export function getExitToastBottomClassForDock(options: {
 export function isValidRepeatRange(fromAyah: number, toAyah: number): boolean {
   return Number.isFinite(fromAyah) && Number.isFinite(toAyah) && fromAyah <= toAyah;
 }
+
+export function computeFollowAyahTopOffset(params: {
+  viewportHeight: number;
+  headerBottom?: number | null;
+}): number {
+  const { viewportHeight, headerBottom } = params;
+  const preferred = Math.round(viewportHeight * 0.16);
+  const clampedPreferred = Math.max(96, Math.min(180, preferred));
+  if (typeof headerBottom === 'number' && headerBottom > 0) {
+    return Math.max(clampedPreferred, Math.round(headerBottom + 20));
+  }
+  return clampedPreferred;
+}
+
+export function computeFollowAyahScrollY(params: {
+  currentScrollY: number;
+  elementTop: number;
+  viewportHeight: number;
+  scrollHeight: number;
+  headerBottom?: number | null;
+  tolerancePx?: number;
+}): number | null {
+  const {
+    currentScrollY,
+    elementTop,
+    viewportHeight,
+    scrollHeight,
+    headerBottom,
+    tolerancePx = 28,
+  } = params;
+  const targetTop = computeFollowAyahTopOffset({ viewportHeight, headerBottom });
+  if (Math.abs(elementTop - targetTop) <= tolerancePx) {
+    return null;
+  }
+  const maxScrollY = Math.max(0, scrollHeight - viewportHeight);
+  const desired = Math.round(currentScrollY + elementTop - targetTop);
+  const clamped = Math.max(0, Math.min(maxScrollY, desired));
+  if (Math.abs(clamped - currentScrollY) <= 4) {
+    return null;
+  }
+  return clamped;
+}
+

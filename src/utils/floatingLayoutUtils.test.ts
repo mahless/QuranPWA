@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  computeFollowAyahScrollY,
+  computeFollowAyahTopOffset,
   getBottomOverlayStackClass,
   getExitToastBottomClassForDock,
   isValidRepeatRange,
@@ -60,3 +62,59 @@ test('isValidRepeatRange detects inverted ayah ranges cleanly', () => {
   assert.equal(isValidRepeatRange(5, 5), true);
   assert.equal(isValidRepeatRange(8, 3), false);
 });
+
+test('computeFollowAyahTopOffset places ayah start near upper screen and clears fixed header', () => {
+  assert.equal(computeFollowAyahTopOffset({ viewportHeight: 844, headerBottom: 92 }), 135);
+  assert.equal(computeFollowAyahTopOffset({ viewportHeight: 844, headerBottom: 128 }), 148);
+  assert.equal(computeFollowAyahTopOffset({ viewportHeight: 640, headerBottom: 92 }), 112);
+  assert.equal(computeFollowAyahTopOffset({ viewportHeight: 1200, headerBottom: null }), 180);
+});
+
+test('computeFollowAyahScrollY scrolls ayah start to upper zone and clamps to document bounds', () => {
+  // Ayah is low on screen (y=520) -> scroll down so its start sits at 135px
+  assert.equal(
+    computeFollowAyahScrollY({
+      currentScrollY: 100,
+      elementTop: 520,
+      viewportHeight: 844,
+      scrollHeight: 3000,
+      headerBottom: 92,
+    }),
+    485
+  );
+
+  // Ayah already sits near targetTop (within tolerance) -> no scroll
+  assert.equal(
+    computeFollowAyahScrollY({
+      currentScrollY: 485,
+      elementTop: 145,
+      viewportHeight: 844,
+      scrollHeight: 3000,
+      headerBottom: 92,
+    }),
+    null
+  );
+
+  // Clamp near top (never negative) and bottom (never past maxScrollY)
+  assert.equal(
+    computeFollowAyahScrollY({
+      currentScrollY: 20,
+      elementTop: 50,
+      viewportHeight: 844,
+      scrollHeight: 3000,
+      headerBottom: 92,
+    }),
+    0
+  );
+  assert.equal(
+    computeFollowAyahScrollY({
+      currentScrollY: 900,
+      elementTop: 700,
+      viewportHeight: 844,
+      scrollHeight: 2000,
+      headerBottom: 92,
+    }),
+    1156
+  );
+});
+
