@@ -222,3 +222,62 @@ test('collectLiveBackup and applyLiveBackup synchronize Zustand stores accuratel
   assert.equal(useWirdStore.getState().settings.value, 6);
   assert.ok(useWirdStore.getState().progress.completedVerses > 0);
 });
+
+test('backup preserves keepScreenAwake and audioPreferences and sanitizes invalid values', () => {
+  const payload = createBackupPayload({
+    exportedAt: '2026-12-30T10:00:00.000Z',
+    appState: {
+      theme: 'light',
+      fontSize: 24,
+      uiFontSize: 16,
+      keepScreenAwake: false,
+      lastReadSurah: 1,
+      bookmarks: [],
+      favoriteHadiths: [],
+    },
+    wirdState: {
+      settings: { mode: 'juz', value: 1, startDate: '2026-12-01T00:00:00.000Z' },
+      progress: {
+        currentKhatmahId: 'k-audio',
+        lastVerse: { surah: 1, ayah: 1 },
+        completedVerses: 1,
+        totalVerses: 6236,
+        isCompleted: false,
+        streak: 1,
+        graceChances: 1,
+        graceRecovery: 0,
+        lastCompletedDate: null,
+        history: [],
+      },
+    },
+    extraStorage: {
+      azkarCounts: {},
+      lastOpenedDate: null,
+      audioPreferences: {
+        reciterId: 'husary',
+        followRecitation: false,
+        playbackRate: 1.25,
+      },
+    },
+  });
+
+  const roundTripped = parseAndValidateBackup(JSON.stringify(payload));
+  assert.equal(roundTripped.appState.keepScreenAwake, false);
+  assert.deepEqual(roundTripped.extraStorage.audioPreferences, {
+    reciterId: 'husary',
+    followRecitation: false,
+    playbackRate: 1.25,
+  });
+
+  const dirty = JSON.parse(JSON.stringify(payload));
+  dirty.extraStorage.audioPreferences = {
+    reciterId: 'unknown_reciter',
+    followRecitation: 'yes',
+    playbackRate: 99,
+  };
+  const sanitized = parseAndValidateBackup(JSON.stringify(dirty));
+  assert.equal(sanitized.extraStorage.audioPreferences?.reciterId, 'minshawi');
+  assert.equal(sanitized.extraStorage.audioPreferences?.followRecitation, true);
+  assert.equal(sanitized.extraStorage.audioPreferences?.playbackRate, 1.5);
+});
+

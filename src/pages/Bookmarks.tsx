@@ -10,6 +10,12 @@ import hadithData from '../data/hadith/hadith01.json';
 import { getFavoriteHadithsList } from '../utils/hadithFavorites';
 import { formatHadithContent } from '../utils/textFormatters';
 import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+
+type PendingDelete =
+  | { type: 'bookmark'; id: string; label: string }
+  | { type: 'hadith'; id: number; label: string }
+  | null;
 
 export default function Bookmarks() {
   const navigate = useNavigate();
@@ -22,8 +28,19 @@ export default function Bookmarks() {
   const [activeTab, setActiveTab] = useState<'quran' | 'hadith'>(() =>
     bookmarks.length === 0 && savedHadiths.length > 0 ? 'hadith' : 'quran'
   );
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete>(null);
 
   const totalCount = bookmarks.length + savedHadiths.length;
+
+  const handleConfirmDelete = () => {
+    if (!pendingDelete) return;
+    if (pendingDelete.type === 'bookmark') {
+      removeBookmark(pendingDelete.id);
+    } else {
+      removeFavoriteHadith(pendingDelete.id);
+    }
+    setPendingDelete(null);
+  };
 
   return (
     <div className="pb-28 pt-28 px-2 max-w-2xl mx-auto min-h-screen">
@@ -129,7 +146,15 @@ export default function Bookmarks() {
                   <div className="flex items-center gap-2 pr-3 sm:pr-4 border-r border-slate-200 dark:border-slate-700/50 mr-1 sm:mr-2 shrink-0">
                     <button
                       type="button"
-                      onClick={() => removeBookmark(bookmark.id)}
+                      onClick={() =>
+                        setPendingDelete({
+                          type: 'bookmark',
+                          id: bookmark.id,
+                          label: bookmark.verseNumber
+                            ? `علامة سورة ${bookmark.surahName} (آية ${bookmark.verseNumber})`
+                            : `علامة سورة ${bookmark.surahName}`,
+                        })
+                      }
                       aria-label={`حذف علامة سورة ${bookmark.surahName}`}
                       className="w-10 h-10 rounded-full flex items-center justify-center text-red-500 active:bg-red-50 dark:active:bg-red-500/10 transition-colors"
                       title="حذف العلامة"
@@ -208,7 +233,13 @@ export default function Bookmarks() {
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={() => removeFavoriteHadith(h.id)}
+                      onClick={() =>
+                        setPendingDelete({
+                          type: 'hadith',
+                          id: h.id,
+                          label: `الحديث رقم ${h.id}`,
+                        })
+                      }
                       aria-label={`إزالة الحديث رقم ${h.id} من المفضلة`}
                       className="w-9 h-9 rounded-full flex items-center justify-center text-red-500 active:bg-red-50 dark:active:bg-red-500/10 transition-colors"
                       title="إزالة من المفضلة"
@@ -230,6 +261,21 @@ export default function Bookmarks() {
           </AnimatePresence>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={pendingDelete !== null}
+        modalId="bookmark_delete_confirm"
+        title={pendingDelete?.type === 'hadith' ? 'إزالة الحديث من المفضلة؟' : 'حذف العلامة المرجعية؟'}
+        description={
+          pendingDelete
+            ? `هل أنت متأكد من حذف ${pendingDelete.label}؟`
+            : ''
+        }
+        confirmLabel="نعم، حذف"
+        cancelLabel="تراجع"
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setPendingDelete(null)}
+      />
     </div>
   );
 }

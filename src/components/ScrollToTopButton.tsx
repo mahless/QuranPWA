@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useLocation } from 'react-router-dom';
 import { useStore } from '../store/useStore';
 import { useAudioStore } from '../store/useAudioStore';
+import { useReadingDockStore } from '../store/useReadingDockStore';
 import { SCROLL_TO_TOP_EVENT, shouldShowScrollToTop } from '../utils/scrollTopUtils';
 
 export default function ScrollToTopButton() {
@@ -11,6 +12,7 @@ export default function ScrollToTopButton() {
   const modalCount = useStore((state) => state.modalCount);
   const isAudioOpen = useAudioStore((state) => state.isOpen);
   const isAudioCollapsed = useAudioStore((state) => state.isPlayerCollapsed);
+  const hasControls = useReadingDockStore((state) => state.controls !== null);
   const [isVisible, setIsVisible] = useState(false);
 
   const evaluateVisibility = useCallback(() => {
@@ -77,7 +79,9 @@ export default function ScrollToTopButton() {
               ? isAudioCollapsed
                 ? 'bottom-[calc(9.6rem+env(safe-area-inset-bottom))]'
                 : 'bottom-[calc(10.85rem+env(safe-area-inset-bottom))]'
-              : 'bottom-[calc(5.85rem+env(safe-area-inset-bottom))]'
+              : hasControls
+                ? 'bottom-[calc(9.6rem+env(safe-area-inset-bottom))]'
+                : 'bottom-[calc(5.85rem+env(safe-area-inset-bottom))]'
           } z-[56] w-11 h-11 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-2 border-primary/65 dark:border-emerald-400/75 text-primary dark:text-emerald-400 shadow-lg shadow-black/10 dark:shadow-black/35 flex items-center justify-center active:scale-90 hover:bg-primary/5 dark:hover:bg-emerald-500/10 transition-all cursor-pointer`}
         >
           <ArrowUp size={20} strokeWidth={2.4} />

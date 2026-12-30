@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  PERIODIC_UPDATE_INTERVAL_MS,
   activateWaitingServiceWorker,
   canTriggerSafeReload,
+  getAppVersion,
   isBuildMismatch,
   isChunkLoadErrorMessage,
   shouldCheckForAppUpdate,
@@ -86,4 +88,10 @@ test('canTriggerSafeReload respects cooldown window cleanly', () => {
   assert.equal(canTriggerSafeReload(20_000, 15_000, 10_000), false);
   assert.equal(canTriggerSafeReload(26_000, 15_000, 10_000), true);
 });
+
+test('PERIODIC_UPDATE_INTERVAL_MS is set to 30 minutes and getAppVersion returns semver', () => {
+  assert.equal(PERIODIC_UPDATE_INTERVAL_MS, 30 * 60 * 1000);
+  assert.match(getAppVersion(), /^\d+\.\d+\.\d+/);
+});
+
 

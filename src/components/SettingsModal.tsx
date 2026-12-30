@@ -1,7 +1,8 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Settings, Sun, Moon, Type, Monitor, Download, Upload, HardDrive, CheckCircle2, AlertCircle, Smartphone } from 'lucide-react';
+import { X, Settings, Sun, Moon, Type, Monitor, Download, Upload, HardDrive, CheckCircle2, AlertCircle, Smartphone, RefreshCw } from 'lucide-react';
 import { useStore } from '../store/useStore';
+import { useUpdateStore } from '../store/useUpdateStore';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { useScrollLock } from '../hooks/useScrollLock';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -11,6 +12,7 @@ import {
   getStoredBackupMeta,
   importBackupFromFile,
 } from '../utils/backupUtils';
+import { getAppVersion } from '../utils/pwaUpdate';
 import { isWakeLockSupported, NavigatorWithWakeLock } from '../utils/wakeLockUtils';
 
 interface SettingsModalProps {
@@ -24,6 +26,10 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     uiFontSize, setUiFontSize,
     keepScreenAwake, setKeepScreenAwake,
   } = useStore();
+  const updateStatus = useUpdateStore((state) => state.status);
+  const availableVersion = useUpdateStore((state) => state.availableVersion);
+  const triggerApplyUpdate = useUpdateStore((state) => state.triggerApplyUpdate);
+  const appVersion = React.useMemo(() => getAppVersion(), []);
 
   const wakeLockSupported = React.useMemo(
     () =>
@@ -138,7 +144,9 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 <h2 className="text-lg font-black text-black dark:text-slate-100">الإعدادات</h2>
               </div>
               <button
+                type="button"
                 onClick={onClose}
+                aria-label="إغلاق الإعدادات"
                 className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 active:bg-slate-200 dark:active:bg-slate-700 transition-colors"
                 title="إغلاق"
               >
@@ -156,14 +164,15 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                   <h3 className="text-sm whitespace-nowrap">المظهر</h3>
                 </div>
                 <div className="flex-1 min-w-0 flex p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl relative">
-                  {[
+                  {([
                     { id: 'light', label: 'نهاري', icon: <Sun size={14} /> },
                     { id: 'auto', label: 'تلقائي', icon: <Monitor size={14} /> },
                     { id: 'dark', label: 'ليلي', icon: <Moon size={14} /> }
-                  ].map((item) => (
+                  ] as const).map((item) => (
                     <button
+                      type="button"
                       key={item.id}
-                      onClick={() => setTheme(item.id as any)}
+                      onClick={() => setTheme(item.id)}
                       className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-[10px] sm:text-xs font-black transition-all relative z-10 ${
                         theme === item.id 
                           ? 'text-primary dark:text-emerald-400' 
@@ -349,6 +358,40 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                     )}
                     <span>{backupStatus.message}</span>
                   </div>
+                )}
+              </div>
+
+              <hr className="border-slate-100 dark:border-emerald-500/10 my-1" />
+
+              {/* App Version & Update Status */}
+              <div className="flex items-center justify-between gap-2 pt-0.5 px-1">
+                <span
+                  data-testid="app-version-label"
+                  className="text-xs font-bold text-slate-400 dark:text-slate-500"
+                >
+                  الإصدار <span dir="ltr">v{appVersion}</span>
+                </span>
+
+                {updateStatus === 'available' || updateStatus === 'updating' ? (
+                  <button
+                    type="button"
+                    onClick={triggerApplyUpdate}
+                    disabled={updateStatus === 'updating'}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary dark:bg-emerald-500 text-white text-xs font-black active:scale-95 transition-all disabled:opacity-60"
+                  >
+                    <RefreshCw size={13} className={updateStatus === 'updating' ? 'animate-spin' : ''} />
+                    <span>
+                      {updateStatus === 'updating'
+                        ? 'جارٍ التحديث...'
+                        : availableVersion
+                          ? `حدّث الآن (${availableVersion})`
+                          : 'حدّث الآن'}
+                    </span>
+                  </button>
+                ) : (
+                  <span className="text-[11px] font-medium text-emerald-600/80 dark:text-emerald-400/80">
+                    محفوظ على جهازك
+                  </span>
                 )}
               </div>
             </div>

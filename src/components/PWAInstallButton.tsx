@@ -4,9 +4,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { useScrollLock } from '../hooks/useScrollLock';
-import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useStore } from '../store/useStore';
-import { resolveOfflineDisplayState, shouldShowFloatingInstallBanner } from '../utils/pwaUtils';
+import { shouldShowFloatingInstallBanner } from '../utils/pwaUtils';
 
 interface PWAInstallButtonProps {
   variant?: 'floating' | 'card';
@@ -14,9 +13,7 @@ interface PWAInstallButtonProps {
 
 export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'floating' }) => {
   const { isInstallable, isInstalled, isIOS, install, prepareOfflineAssets } = usePWAInstall();
-  const isOnline = useOnlineStatus();
   const modalCount = useStore((state) => state.modalCount);
-  const offlineBannerDismissed = useStore((state) => state.offlineBannerDismissed);
   const isDismissed = useStore((state) => state.floatingInstallDismissed);
   const dismissFloatingInstall = useStore((state) => state.dismissFloatingInstall);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
@@ -26,7 +23,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'f
 
   const iosGuideModal = showIOSGuide ? (
     <div
-      className="fixed inset-0 z-[130] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[130] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 pointer-events-auto"
       onClick={() => setShowIOSGuide(false)}
     >
       <div
@@ -135,12 +132,6 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'f
     hasOpenModal: modalCount > 0,
   });
 
-  const offlineState = resolveOfflineDisplayState({
-    isOnline,
-    isBannerDismissed: offlineBannerDismissed,
-  });
-  const isOfflineBannerVisible = offlineState === 'banner';
-
   const handleInstallAction = () => {
     if (isInstallable) {
       void install();
@@ -166,11 +157,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'f
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.96 }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
-            className={`fixed left-1/2 -translate-x-1/2 z-[54] w-[calc(100vw-1.5rem)] max-w-md transition-[bottom] duration-200 ${
-              isOfflineBannerVisible
-                ? 'bottom-[calc(9.25rem+env(safe-area-inset-bottom))]'
-                : 'bottom-[calc(5.75rem+env(safe-area-inset-bottom))]'
-            }`}
+            className="pointer-events-auto w-full max-w-md"
           >
             <div className="glass rounded-2xl p-3 card-shadow border border-emerald-500/25 dark:border-emerald-400/25 bg-white/95 dark:bg-slate-900/95 flex items-center gap-2.5 shadow-xl">
               <div className="w-9 h-9 rounded-xl bg-primary dark:bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-sm">

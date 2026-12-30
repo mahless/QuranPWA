@@ -23,9 +23,26 @@ export default function QuranWird() {
   const navigate = useNavigate();
   const { settings, progress, setSettings, resetKhatmah } = useWirdStore();
   const [showResetModal, setShowResetModal] = useState(false);
+  const [showCompletionOverlay, setShowCompletionOverlay] = useState(() => progress.isCompleted);
+  const [isResetting, setIsResetting] = useState(false);
+
+  useEffect(() => {
+    setShowCompletionOverlay(progress.isCompleted);
+  }, [progress.isCompleted]);
 
   useModalBackHandler(showResetModal, () => setShowResetModal(false), 'wird_reset');
   useScrollLock(showResetModal);
+  useModalBackHandler(showCompletionOverlay, () => setShowCompletionOverlay(false), 'wird_completed');
+  useScrollLock(showCompletionOverlay);
+
+  const handleResetKhatmah = () => {
+    if (isResetting) return;
+    setIsResetting(true);
+    resetKhatmah();
+    setShowResetModal(false);
+    setShowCompletionOverlay(false);
+    window.setTimeout(() => setIsResetting(false), 300);
+  };
 
   const activePortion = getWirdPortionOption(settings.value);
   const effectiveSettings =
@@ -194,32 +211,48 @@ export default function QuranWird() {
         </motion.button>
 
         {/* Congratulations Screen (Overlay) */}
-        {progress.isCompleted && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="fixed inset-0 z-[120] bg-white dark:bg-slate-900 flex flex-col items-center justify-center p-8 text-center pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]"
-          >
-
-            <h1 className="text-4xl font-black mb-4 text-black dark:text-white">مبارك!</h1>
-            <p className="text-base text-slate-600 dark:text-slate-300 mb-6 font-bold">
-              لقد أتممت ختم القرآن الكريم بنجاح. جعل الله ذلك في ميزان حسناتك.
-            </p>
-            <div className="bg-emerald-500/10 p-6 rounded-3xl mb-8 border border-emerald-500/20 max-w-md mx-auto relative overflow-hidden">
-              <div className="text-xs font-black text-emerald-600 dark:text-emerald-400 mb-3 bg-emerald-500/20 inline-block px-3 py-1 rounded-full">دعاء ختم القرآن</div>
-              <p className="text-base sm:text-lg font-sans font-bold text-emerald-800 dark:text-emerald-300 leading-loose text-center">
-                "اللَّهُمَّ ارْحَمْنِي بالقُرْآنِ وَاجْعَلْهُ لِي إِمَاماً وَنُوراً وَهُدًى وَرَحْمَةً، اللَّهُمَّ ذَكِّرْنِي مِنْهُ مَا نَسِيتُ وَعَلِّمْنِي مِنْهُ مَا جَهِلْتُ وَارْزُقْنِي تِلاَوَتَهُ آنَاءَ اللَّيْلِ وَأَطْرَافَ النَّهَارِ وَاجْعَلْهُ لِي حُجَّةً يَا رَبَّ العَالَمِينَ"
-              </p>
-            </div>
-            <button
-              onClick={resetKhatmah}
-              className="w-full max-w-sm py-4 bg-primary/10 dark:bg-emerald-500/10 text-primary dark:text-emerald-400 rounded-2xl text-lg font-black active:scale-[0.98] transition-all flex items-center justify-center gap-2 border border-primary/20 dark:border-emerald-500/20 shadow-xl shadow-primary/10 dark:shadow-emerald-500/20 mx-auto"
+        <AnimatePresence>
+          {showCompletionOverlay && progress.isCompleted && (
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="تهنئة إتمام ختم القرآن"
+              initial={{ opacity: 0, scale: 0.92 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.94 }}
+              className="fixed inset-0 z-[120] bg-white dark:bg-slate-900 flex flex-col items-center justify-center p-8 text-center pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] overflow-y-auto"
             >
-              ابدأ ختمة جديدة
-              <RefreshCw size={20} />
-            </button>
-          </motion.div>
-        )}
+              <h1 className="text-4xl font-black mb-4 text-black dark:text-white">مبارك!</h1>
+              <p className="text-base text-slate-600 dark:text-slate-300 mb-6 font-bold">
+                لقد أتممت ختم القرآن الكريم بنجاح. جعل الله ذلك في ميزان حسناتك.
+              </p>
+              <div className="bg-emerald-500/10 p-6 rounded-3xl mb-8 border border-emerald-500/20 max-w-md mx-auto relative overflow-hidden">
+                <div className="text-xs font-black text-emerald-600 dark:text-emerald-400 mb-3 bg-emerald-500/20 inline-block px-3 py-1 rounded-full">دعاء ختم القرآن</div>
+                <p className="text-base sm:text-lg font-sans font-bold text-emerald-800 dark:text-emerald-300 leading-loose text-center">
+                  "اللَّهُمَّ ارْحَمْنِي بالقُرْآنِ وَاجْعَلْهُ لِي إِمَاماً وَنُوراً وَهُدًى وَرَحْمَةً، اللَّهُمَّ ذَكِّرْنِي مِنْهُ مَا نَسِيتُ وَعَلِّمْنِي مِنْهُ مَا جَهِلْتُ وَارْزُقْنِي تِلاَوَتَهُ آنَاءَ اللَّيْلِ وَأَطْرَافَ النَّهَارِ وَاجْعَلْهُ لِي حُجَّةً يَا رَبَّ العَالَمِينَ"
+                </p>
+              </div>
+              <div className="w-full max-w-sm space-y-2.5 mx-auto">
+                <button
+                  type="button"
+                  onClick={handleResetKhatmah}
+                  disabled={isResetting}
+                  className="w-full py-4 bg-primary/10 dark:bg-emerald-500/10 text-primary dark:text-emerald-400 rounded-2xl text-lg font-black active:scale-[0.98] transition-all flex items-center justify-center gap-2 border border-primary/20 dark:border-emerald-500/20 shadow-xl shadow-primary/10 dark:shadow-emerald-500/20 disabled:opacity-50"
+                >
+                  {isResetting ? 'جارٍ الإعادة...' : 'ابدأ ختمة جديدة'}
+                  <RefreshCw size={20} className={isResetting ? 'animate-spin' : ''} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCompletionOverlay(false)}
+                  className="w-full py-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-sm font-bold active:scale-[0.98] transition-all"
+                >
+                  العودة إلى ملخص الختمة
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Reset Confirmation Modal */}
         <AnimatePresence>
@@ -254,13 +287,12 @@ export default function QuranWird() {
                     تراجع
                   </button>
                   <button
-                    onClick={() => {
-                      resetKhatmah();
-                      setShowResetModal(false);
-                    }}
-                    className="flex-1 py-4 rounded-2xl bg-rose-500 text-white font-bold shadow-lg shadow-rose-500/20 active:scale-95 transition-all text-sm"
+                    type="button"
+                    disabled={isResetting}
+                    onClick={handleResetKhatmah}
+                    className="flex-1 py-4 rounded-2xl bg-rose-500 text-white font-bold shadow-lg shadow-rose-500/20 active:scale-95 transition-all text-sm disabled:opacity-50"
                   >
-                    نعم، إعادة تعيين
+                    {isResetting ? 'جارٍ الإعادة...' : 'نعم، إعادة تعيين'}
                   </button>
                 </div>
               </motion.div>

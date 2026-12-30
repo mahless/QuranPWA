@@ -7,6 +7,8 @@ import ScrollToTopButton from './components/ScrollToTopButton';
 import HistoryGuard from './components/HistoryGuard';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
+import { UpdateBanner } from './components/UpdateBanner';
+import { BottomOverlayStack } from './components/BottomOverlayStack';
 import { useStore } from './store/useStore';
 import { syncOfflineAssets } from './utils/offlineCache';
 import { isChunkLoadErrorMessage, recoverFromChunkError } from './utils/pwaUpdate';
@@ -393,8 +395,11 @@ function AppContent() {
           </PageTransition>
         </Suspense>
       </RouteErrorBoundary>
-      <OfflineIndicator />
-      <PWAInstallButton variant="floating" />
+      <BottomOverlayStack>
+        <OfflineIndicator />
+        <UpdateBanner />
+        <PWAInstallButton variant="floating" />
+      </BottomOverlayStack>
       <ScrollToTopButton />
       <QuranAudioPlayer />
       <ReciterPickerModal />

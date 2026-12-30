@@ -2,14 +2,20 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  getExitToastBottomClass,
   shouldShowExitPromptOnPopState,
   syncHistoryGuardOnLocationChange,
 } from '../utils/backNavigationGuard';
+import {
+  getExitToastBottomClassForDock,
+  resolveBottomDockMode,
+} from '../utils/floatingLayoutUtils';
 import { resolveOfflineDisplayState, shouldShowFloatingInstallBanner } from '../utils/pwaUtils';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useStore } from '../store/useStore';
+import { useAudioStore } from '../store/useAudioStore';
+import { useReadingDockStore } from '../store/useReadingDockStore';
+import { useUpdateStore } from '../store/useUpdateStore';
 
 const EXIT_PROMPT_DURATION_MS = 2500;
 
@@ -20,6 +26,11 @@ export default function HistoryGuard() {
   const modalCount = useStore((state) => state.modalCount);
   const offlineBannerDismissed = useStore((state) => state.offlineBannerDismissed);
   const floatingInstallDismissed = useStore((state) => state.floatingInstallDismissed);
+  const hasControls = useReadingDockStore((state) => state.controls !== null);
+  const isAudioOpen = useAudioStore((state) => state.isOpen);
+  const isAudioCollapsed = useAudioStore((state) => state.isPlayerCollapsed);
+  const updateStatus = useUpdateStore((state) => state.status);
+  const updateDismissed = useUpdateStore((state) => state.dismissed);
   const [showExitPrompt, setShowExitPrompt] = useState(false);
   const timerRef = useRef<number | null>(null);
 
@@ -89,9 +100,20 @@ export default function HistoryGuard() {
     hasOpenModal: modalCount > 0,
   });
 
-  const bottomClass = getExitToastBottomClass({
+  const dockMode = resolveBottomDockMode({
+    hasControls,
+    isAudioOpen,
+    isAudioCollapsed,
+  });
+
+  const isUpdateBannerVisible =
+    updateStatus === 'updating' || (updateStatus === 'available' && !updateDismissed);
+
+  const bottomClass = getExitToastBottomClassForDock({
+    dockMode,
     isOfflineBannerVisible,
     isFloatingInstallVisible,
+    isUpdateBannerVisible,
   });
 
   return (

@@ -33,9 +33,9 @@ export const OfflineHeaderButton: React.FC<OfflineHeaderButtonProps> = ({ classN
       aria-label="وضع عدم الاتصال — اضغط لعرض الرسالة"
       title="وضع عدم الاتصال"
       data-testid="header-offline-btn"
-      className={`w-9 h-9 rounded-xl bg-amber-500/15 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center justify-center active:scale-90 transition-all shrink-0 ${className}`}
+      className={`w-8 h-8 rounded-lg bg-amber-500/15 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center justify-center active:scale-90 transition-all shrink-0 ${className}`}
     >
-      <WifiOff size={17} />
+      <WifiOff size={15} />
     </motion.button>
   );
 };

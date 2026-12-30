@@ -2,9 +2,11 @@ import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 
 declare const __APP_BUILD_ID__: string;
+declare const __APP_VERSION__: string;
 
 const OFFLINE_FALLBACK_CACHE = 'offline-assets-v3';
 const APP_BUILD_ID = typeof __APP_BUILD_ID__ === 'string' ? __APP_BUILD_ID__ : 'dev';
+const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '2.1.0';
 
 interface ManifestEntry {
   url: string;
@@ -149,15 +151,16 @@ async function broadcastActivatedBuild() {
       includeUncontrolled: true,
     });
     for (const client of windowClients) {
-      client.postMessage({ type: 'SW_ACTIVATED', buildId: APP_BUILD_ID });
+      client.postMessage({ type: 'SW_ACTIVATED', buildId: APP_BUILD_ID, version: APP_VERSION });
     }
   } catch {
     // Ignore client broadcast errors
   }
 }
 
-sw.addEventListener('install', (event: SwExtendableEvent) => {
-  event.waitUntil(sw.skipWaiting());
+sw.addEventListener('install', () => {
+  // Stay in waiting state when an active controller exists so the UI can
+  // show a non-disruptive "حدّث الآن" banner. First-ever installs activate normally.
 });
 
 sw.addEventListener('activate', (event: SwExtendableEvent) => {

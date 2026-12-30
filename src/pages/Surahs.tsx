@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search as SearchIcon, Filter, LayoutGrid, Layers } from 'lucide-react';
+import { Search as SearchIcon, LayoutGrid, Layers, X } from 'lucide-react';
 import SurahCard from '../components/SurahCard';
 import surahsData from '../data/surahs.json';
 import juzMapping from '../data/juz_mapping.json';
 import { Surah } from '../types/quran';
-import { useStore } from '../store/useStore';
 import { normalizeArabic, formatJuzLabel } from '../utils/arabicUtils';
 import { getJuzRoute } from '../utils/quranRangeUtils';
 import AyahNumber from '../components/AyahNumber';
@@ -18,7 +17,6 @@ export default function Surahs() {
   const [activeTab, setActiveTab] = useState<'surah' | 'juz'>(() =>
     searchParams.get('tab') === 'juz' ? 'juz' : 'surah'
   );
-  const { theme } = useStore();
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
@@ -50,10 +48,21 @@ export default function Surahs() {
             <input
               type="text"
               placeholder="ابحث عن سورة..."
+              aria-label="ابحث عن سورة"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-slate-100/50 dark:bg-slate-800/50 py-2 pr-9 pl-3 rounded-xl text-lg focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all border border-transparent focus:bg-white dark:focus:bg-slate-800 dark:text-slate-100"
+              className="w-full bg-slate-100/50 dark:bg-slate-800/50 py-2 pr-9 pl-9 rounded-xl text-lg focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all border border-transparent focus:bg-white dark:focus:bg-slate-800 dark:text-slate-100"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="مسح البحث"
+                className="absolute inset-y-0 left-2.5 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+              >
+                <X size={16} />
+              </button>
+            )}
           </div>
           <OfflineHeaderButton />
         </header>
@@ -63,13 +72,14 @@ export default function Surahs() {
 
       <div className="mt-4 mb-6">
         <div className="glass p-1.5 rounded-2xl flex items-center gap-1.5 card-shadow max-w-xs mx-auto">
-          {[
+          {([
             { id: 'surah', label: 'السور', icon: LayoutGrid },
             { id: 'juz', label: 'الأجزاء', icon: Layers }
-          ].map((tab) => (
+          ] as const).map((tab) => (
             <button
+              type="button"
               key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
+              onClick={() => setActiveTab(tab.id)}
               className={`flex-1 relative py-2.5 rounded-xl flex items-center justify-center gap-2 transition-all duration-300 ${
                 activeTab === tab.id 
                 ? 'text-primary dark:text-emerald-400 font-black' 
@@ -104,8 +114,17 @@ export default function Surahs() {
               <SurahCard key={surah.number} surah={surah as Surah} index={index} />
             ))}
             {filteredSurahs.length === 0 && (
-              <div className="text-center py-20">
-                <p className="text-slate-400">لم يتم العثور على نتائج</p>
+              <div className="text-center py-20 space-y-3">
+                <p className="text-slate-400 dark:text-slate-500 font-bold">لم يتم العثور على نتائج</p>
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="px-4 py-2 rounded-xl bg-primary/10 dark:bg-emerald-500/15 text-primary dark:text-emerald-400 text-xs font-black active:scale-95 transition-transform"
+                  >
+                    عرض جميع السور
+                  </button>
+                )}
               </div>
             )}
           </motion.div>
@@ -118,7 +137,7 @@ export default function Surahs() {
             className="grid grid-cols-1 gap-3"
           >
             {juzMapping.map((juz, index) => {
-              const startSurah = (surahsData as any[]).find(s => s.number === juz.surah);
+              const startSurah = (surahsData as Surah[]).find(s => s.number === juz.surah);
               const isJuz30 = juz.juz === 30;
               return (
                 <motion.div

@@ -1,7 +1,15 @@
 import { Bookmark, useStore } from '../store/useStore';
 import { useWirdStore } from '../store/useWirdStore';
+import { useAudioStore } from '../store/useAudioStore';
 import { WirdProgress, WirdSettings } from '../types/wird';
 import { TOTAL_VERSES } from './wirdUtils';
+import {
+  DEFAULT_RECITER_ID,
+  PlaybackRate,
+  RECITERS,
+  ReciterId,
+  clampPlaybackRate,
+} from './quranAudioUtils';
 
 export const BACKUP_FILENAME = 'quran-guide-backup.json';
 export const BACKUP_APP_ID = 'dalel-alquran';
@@ -20,9 +28,16 @@ export interface BackupAppState {
   theme: 'light' | 'dark' | 'auto';
   fontSize: number;
   uiFontSize: number;
+  keepScreenAwake?: boolean;
   lastReadSurah: number | null;
   bookmarks: Bookmark[];
   favoriteHadiths: number[];
+}
+
+export interface BackupAudioPreferences {
+  reciterId: ReciterId;
+  followRecitation: boolean;
+  playbackRate: PlaybackRate;
 }
 
 export interface BackupWirdState {
@@ -33,6 +48,7 @@ export interface BackupWirdState {
 export interface BackupExtraStorage {
   azkarCounts: Record<string, Record<number, number>>;
   lastOpenedDate: string | null;
+  audioPreferences?: BackupAudioPreferences;
 }
 
 export interface AppBackupPayload {
@@ -205,6 +221,9 @@ export function createBackupPayload(params: {
       theme: params.appState.theme,
       fontSize: params.appState.fontSize,
       uiFontSize: params.appState.uiFontSize,
+      ...(typeof params.appState.keepScreenAwake === 'boolean'
+        ? { keepScreenAwake: params.appState.keepScreenAwake }
+        : {}),
       lastReadSurah: params.appState.lastReadSurah,
       bookmarks: params.appState.bookmarks,
       favoriteHadiths: params.appState.favoriteHadiths,
@@ -218,6 +237,22 @@ export function createBackupPayload(params: {
       lastOpenedDate: null,
     },
   };
+}
+
+function sanitizeAudioPreferences(raw: unknown): BackupAudioPreferences | undefined {
+  if (!isRecord(raw)) return undefined;
+  const validReciterIds = new Set<string>(RECITERS.map((r) => r.id));
+  const reciterId: ReciterId =
+    typeof raw.reciterId === 'string' && validReciterIds.has(raw.reciterId)
+      ? (raw.reciterId as ReciterId)
+      : DEFAULT_RECITER_ID;
+  const followRecitation =
+    typeof raw.followRecitation === 'boolean' ? raw.followRecitation : true;
+  const playbackRate =
+    typeof raw.playbackRate === 'number' && Number.isFinite(raw.playbackRate)
+      ? clampPlaybackRate(raw.playbackRate)
+      : 1;
+  return { reciterId, followRecitation, playbackRate };
 }
 
 export function parseAndValidateBackup(rawJson: string): AppBackupPayload {
@@ -349,6 +384,7 @@ export function parseAndValidateBackup(rawJson: string): AppBackupPayload {
   };
 
   const rawExtra = isRecord(parsed.extraStorage) ? parsed.extraStorage : {};
+  const audioPreferences = sanitizeAudioPreferences(rawExtra.audioPreferences);
 
   return {
     app: BACKUP_APP_ID,
@@ -358,6 +394,9 @@ export function parseAndValidateBackup(rawJson: string): AppBackupPayload {
       theme,
       fontSize,
       uiFontSize,
+      ...(typeof rawApp.keepScreenAwake === 'boolean'
+        ? { keepScreenAwake: rawApp.keepScreenAwake }
+        : {}),
       lastReadSurah,
       bookmarks,
       favoriteHadiths,
@@ -373,6 +412,7 @@ export function parseAndValidateBackup(rawJson: string): AppBackupPayload {
     extraStorage: {
       azkarCounts: sanitizeAzkarCounts(rawExtra.azkarCounts),
       lastOpenedDate: typeof rawExtra.lastOpenedDate === 'string' ? rawExtra.lastOpenedDate : null,
+      ...(audioPreferences ? { audioPreferences } : {}),
     },
   };
 }
@@ -405,6 +445,7 @@ export function applyExtraStorage(extraStorage: BackupExtraStorage, storage?: Ba
 export function collectLiveBackup(): AppBackupPayload {
   const appState = useStore.getState();
   const wirdState = useWirdStore.getState();
+  const audioState = useAudioStore.getState();
   const storage = typeof window !== 'undefined' ? window.localStorage : undefined;
 
   return createBackupPayload({
@@ -412,6 +453,7 @@ export function collectLiveBackup(): AppBackupPayload {
       theme: appState.theme,
       fontSize: appState.fontSize,
       uiFontSize: appState.uiFontSize,
+      keepScreenAwake: appState.keepScreenAwake,
       lastReadSurah: appState.lastReadSurah,
       bookmarks: appState.bookmarks,
       favoriteHadiths: appState.favoriteHadiths,
@@ -420,13 +462,26 @@ export function collectLiveBackup(): AppBackupPayload {
       settings: wirdState.settings,
       progress: wirdState.progress,
     },
-    extraStorage: collectExtraStorage(storage),
+    extraStorage: {
+      ...collectExtraStorage(storage),
+      audioPreferences: {
+        reciterId: audioState.reciterId,
+        followRecitation: audioState.followRecitation,
+        playbackRate: audioState.playbackRate,
+      },
+    },
   });
 }
 
 export function applyLiveBackup(payload: AppBackupPayload): void {
   useStore.getState().restoreBackup(payload.appState);
   useWirdStore.getState().restoreBackup(payload.wirdState);
+  if (payload.extraStorage.audioPreferences) {
+    const audioStore = useAudioStore.getState();
+    audioStore.setReciterId(payload.extraStorage.audioPreferences.reciterId);
+    audioStore.setFollowRecitation(payload.extraStorage.audioPreferences.followRecitation);
+    audioStore.setPlaybackRate(payload.extraStorage.audioPreferences.playbackRate);
+  }
   if (typeof window !== 'undefined') {
     applyExtraStorage(payload.extraStorage, window.localStorage);
     window.localStorage.setItem('theme-mode', payload.appState.theme);

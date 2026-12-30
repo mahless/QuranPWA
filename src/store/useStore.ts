@@ -67,6 +67,7 @@ interface AppState {
     theme: 'light' | 'dark' | 'auto';
     fontSize: number;
     uiFontSize: number;
+    keepScreenAwake?: boolean;
     lastReadSurah: number | null;
     bookmarks: Bookmark[];
     favoriteHadiths: number[];
@@ -148,14 +149,18 @@ export const useStore = create<AppState>()(
         }
         set({ floatingInstallDismissed: true });
       },
-      restoreBackup: (data) => set({
+      restoreBackup: (data) => set((state) => ({
         theme: data.theme,
         fontSize: data.fontSize,
         uiFontSize: data.uiFontSize,
+        keepScreenAwake:
+          typeof data.keepScreenAwake === 'boolean'
+            ? data.keepScreenAwake
+            : state.keepScreenAwake,
         lastReadSurah: data.lastReadSurah,
         bookmarks: data.bookmarks,
         favoriteHadiths: data.favoriteHadiths,
-      }),
+      })),
     }),
     {
       name: 'quran-guide-storage',

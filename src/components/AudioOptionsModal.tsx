@@ -20,6 +20,7 @@ import { quranAudioController } from '../services/quranAudioController';
 import {
   PLAYBACK_RATES,
   REPEAT_COUNT_OPTIONS,
+  ReciterId,
   RepeatMode,
   SLEEP_TIMER_PRESETS,
   buildDownloadedAudioKey,
@@ -27,6 +28,13 @@ import {
   formatSleepCountdown,
   getReciterById,
 } from '../utils/quranAudioUtils';
+import { isValidRepeatRange } from '../utils/floatingLayoutUtils';
+import { ConfirmDialog } from './ConfirmDialog';
+
+type PendingAudioDelete =
+  | { type: 'single'; reciterId: ReciterId; surahId: number; label: string }
+  | { type: 'all'; count: number }
+  | null;
 
 interface SurahMeta {
   number: number;
@@ -66,7 +74,24 @@ export default function AudioOptionsModal() {
   const downloadError = useAudioStore((state) => state.downloadError);
 
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [pendingDelete, setPendingDelete] = useState<PendingAudioDelete>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const close = () => useAudioStore.getState().setOptionsModalOpen(false);
+
+  const handleConfirmDelete = async () => {
+    if (!pendingDelete || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      if (pendingDelete.type === 'all') {
+        await quranAudioController.clearAllDownloads();
+      } else {
+        await quranAudioController.deleteDownloadedSurah(pendingDelete.reciterId, pendingDelete.surahId);
+      }
+      setPendingDelete(null);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   useModalBackHandler(isOpen, close, 'audio_options');
   useScrollLock(isOpen);
@@ -259,6 +284,11 @@ export default function AudioOptionsModal() {
                         className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-sm font-bold text-center text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/30"
                       />
                     </label>
+                    {!isValidRepeatRange(effectiveFrom, effectiveTo) && (
+                      <p className="col-span-2 text-[11px] font-bold text-amber-600 dark:text-amber-400 text-center">
+                        تنبيه: بداية النطاق أكبر من نهايته — سيتم التبديل بينهما تلقائياً.
+                      </p>
+                    )}
                   </div>
                 )}
 
@@ -393,9 +423,17 @@ export default function AudioOptionsModal() {
                           <CheckCircle2 size={18} className="text-emerald-500" />
                           <button
                             type="button"
-                            onClick={() => void quranAudioController.deleteDownloadedSurah(reciterId, surah.number)}
+                            disabled={isDeleting}
+                            onClick={() =>
+                              setPendingDelete({
+                                type: 'single',
+                                reciterId,
+                                surahId: surah.number,
+                                label: `تحميل سورة ${surah.name}`,
+                              })
+                            }
                             aria-label={`حذف تحميل سورة ${surah.name}`}
-                            className="w-8 h-8 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center active:scale-95"
+                            className="w-8 h-8 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center active:scale-95 disabled:opacity-50"
                           >
                             <Trash2 size={15} />
                           </button>
@@ -446,8 +484,14 @@ export default function AudioOptionsModal() {
                       </span>
                       <button
                         type="button"
-                        onClick={() => void quranAudioController.clearAllDownloads()}
-                        className="text-xs font-bold text-rose-600 dark:text-rose-400 hover:underline"
+                        disabled={isDeleting}
+                        onClick={() =>
+                          setPendingDelete({
+                            type: 'all',
+                            count: downloadedList.length,
+                          })
+                        }
+                        className="text-xs font-bold text-rose-600 dark:text-rose-400 hover:underline disabled:opacity-50"
                       >
                         حذف الكل
                       </button>
@@ -482,11 +526,17 @@ export default function AudioOptionsModal() {
                             </button>
                             <button
                               type="button"
+                              disabled={isDeleting}
                               onClick={() =>
-                                void quranAudioController.deleteDownloadedSurah(item.reciterId, item.surahId)
+                                setPendingDelete({
+                                  type: 'single',
+                                  reciterId: item.reciterId,
+                                  surahId: item.surahId,
+                                  label: `سورة ${meta?.name ?? item.surahId} (${itemReciter.shortName})`,
+                                })
                               }
                               aria-label={`حذف سورة ${meta?.name ?? item.surahId}`}
-                              className="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center shrink-0"
+                              className="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center shrink-0 disabled:opacity-50"
                             >
                               <Trash2 size={14} />
                             </button>
@@ -501,6 +551,30 @@ export default function AudioOptionsModal() {
           </motion.div>
         </>
       )}
+
+      <ConfirmDialog
+        isOpen={pendingDelete !== null}
+        modalId="audio_delete_confirm"
+        title={
+          pendingDelete?.type === 'all'
+            ? 'حذف جميع التلاوات المحمّلة؟'
+            : 'حذف تحميل السورة؟'
+        }
+        description={
+          pendingDelete?.type === 'all'
+            ? `سيتم حذف ${pendingDelete.count} سورة محمّلة من ذاكرة الجهاز، ويمكنك إعادة تحميلها لاحقاً بالإنترنت.`
+            : pendingDelete
+              ? `هل أنت متأكد من حذف ${pendingDelete.label} من ذاكرة الجهاز؟`
+              : ''
+        }
+        confirmLabel={pendingDelete?.type === 'all' ? 'نعم، حذف الكل' : 'نعم، حذف'}
+        cancelLabel="تراجع"
+        isConfirming={isDeleting}
+        onConfirm={() => void handleConfirmDelete()}
+        onCancel={() => {
+          if (!isDeleting) setPendingDelete(null);
+        }}
+      />
     </AnimatePresence>
   );
 }

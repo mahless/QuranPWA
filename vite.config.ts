@@ -1,9 +1,15 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import crypto from 'crypto';
+import fs from 'fs';
 import path from 'path';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+const packageJson = JSON.parse(
+  fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8')
+) as { version?: string };
+const appVersion = packageJson.version || '2.1.0';
 
 export default defineConfig(() => {
   const appBuildId = `${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`;
@@ -11,6 +17,7 @@ export default defineConfig(() => {
   return {
     define: {
       __APP_BUILD_ID__: JSON.stringify(appBuildId),
+      __APP_VERSION__: JSON.stringify(appVersion),
     },
     plugins: [
       react(),
@@ -24,7 +31,7 @@ export default defineConfig(() => {
           this.emitFile({
             type: 'asset',
             fileName: 'version.json',
-            source: JSON.stringify({ buildId: appBuildId }),
+            source: JSON.stringify({ version: appVersion, buildId: appBuildId }),
           });
         },
       },
@@ -32,7 +39,7 @@ export default defineConfig(() => {
         strategies: 'injectManifest',
         srcDir: 'src',
         filename: 'sw.ts',
-        registerType: 'autoUpdate',
+        registerType: 'prompt',
         includeAssets: [
           'apple-touch-icon.png',
           'pwa-192x192.png',
@@ -45,8 +52,8 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'دليل القرآن',
-          short_name: 'دليل القرآن',
+          name: 'المصحف الشريف',
+          short_name: 'المصحف الشريف',
           description: 'رحلة بين آيات القرآن والقصص والأذكار والأحاديث - تطبيق إسلامي يعمل بدون إنترنت.',
           theme_color: '#FDFBF7',
           background_color: '#FDFBF7',

@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, Settings, Share2, Type, Eye, EyeOff, Bookmark, BookmarkCheck, Search, X, CheckCircle2, ScrollText, BookOpen } from 'lucide-react';
+import { ArrowRight, Type, Eye, Bookmark, BookmarkCheck, Search, X, CheckCircle2, ScrollText, BookOpen, RefreshCw } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import surahsData from '../data/surahs.json';
 import storiesData from '../data/stories.json';
@@ -71,18 +71,35 @@ export default function SurahDetails() {
   const [selectedTafsirVerse, setSelectedTafsirVerse] = useState<VerseWithSurah | null>(null);
   const [tafsirData, setTafsirData] = useState<Record<string, string[]>>({});
   const [wordMeaningsData, setWordMeaningsData] = useState<Record<string, {w: string, m: string}[]>>({});
+  const [extraDataError, setExtraDataError] = useState(false);
+  const [extraReloadTick, setExtraReloadTick] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
+    setExtraDataError(false);
+
     // Load Tafsir
     import('../data/tafsir_muyassar.json')
-      .then((data) => setTafsirData(data.default || data))
-      .catch((e) => console.error("Error loading tafsir:", e));
+      .then((data) => {
+        if (!cancelled) setTafsirData(data.default || data);
+      })
+      .catch(() => {
+        if (!cancelled) setExtraDataError(true);
+      });
     
     // Load Word Meanings
     import('../data/word_meanings_seraj.json')
-      .then((data) => setWordMeaningsData(data.default || data))
-      .catch((e) => console.error("Error loading word meanings:", e));
-  }, []);
+      .then((data) => {
+        if (!cancelled) setWordMeaningsData(data.default || data);
+      })
+      .catch(() => {
+        if (!cancelled) setExtraDataError(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [extraReloadTick]);
 
   const [wasAutoScrolling, setWasAutoScrolling] = useState(false);
 
@@ -98,6 +115,8 @@ export default function SurahDetails() {
 
   const [verses, setVerses] = useState<VerseWithSurah[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
   const [isFocusMode, setIsFocusMode] = useState(false);
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
   const lastScrollYRef = useRef(0);
@@ -550,6 +569,7 @@ export default function SurahDetails() {
     const loadVerses = async () => {
       try {
         setLoading(true);
+        setLoadError(null);
         const { startSurah, endSurah } = resolveSurahRange(
           surahMetadata.number,
           endSurahParam,
@@ -578,8 +598,10 @@ export default function SurahDetails() {
         if (!cancelled) {
           setVerses(loadedChunks.flat());
         }
-      } catch (error) {
-        console.error('Error loading surah verses:', error);
+      } catch {
+        if (!cancelled) {
+          setLoadError('تعذر تحميل آيات السورة حالياً. يرجى التحقق من الاتصال ثم إعادة المحاولة.');
+        }
       } finally {
         if (!cancelled) {
           setLoading(false);
@@ -591,7 +613,7 @@ export default function SurahDetails() {
     return () => {
       cancelled = true;
     };
-  }, [id, surahMetadata, endSurahParam, isJuz30Page, setLastReadSurah]);
+  }, [id, surahMetadata, endSurahParam, isJuz30Page, setLastReadSurah, reloadTick]);
 
   // Scroll to target verse when loading finished
   useEffect(() => {
@@ -884,8 +906,40 @@ export default function SurahDetails() {
         <div className="flex justify-center py-20">
           <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin" />
         </div>
+      ) : loadError ? (
+        <div
+          role="alert"
+          className="glass px-5 py-10 rounded-3xl card-shadow text-center space-y-4 border border-rose-500/20"
+        >
+          <p className="text-sm font-bold text-rose-600 dark:text-rose-400 leading-relaxed">
+            {loadError}
+          </p>
+          <button
+            type="button"
+            onClick={() => setReloadTick((prev) => prev + 1)}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-primary dark:bg-emerald-500 text-white text-sm font-black active:scale-95 transition-transform"
+          >
+            <RefreshCw size={16} />
+            <span>إعادة المحاولة</span>
+          </button>
+        </div>
       ) : (
         <div className="min-h-[200px]">
+          {extraDataError && (
+            <div
+              role="status"
+              className="mb-3 flex items-center justify-between gap-2 rounded-2xl bg-amber-500/10 border border-amber-500/25 px-3.5 py-2.5 text-xs font-bold text-amber-700 dark:text-amber-300"
+            >
+              <span>تعذر تحميل التفسير أو معاني الكلمات حالياً.</span>
+              <button
+                type="button"
+                onClick={() => setExtraReloadTick((prev) => prev + 1)}
+                className="shrink-0 underline font-black active:opacity-70"
+              >
+                إعادة المحاولة
+              </button>
+            </div>
+          )}
           <motion.div 
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}

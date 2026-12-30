@@ -31,6 +31,7 @@ export default function Hadith() {
   useModalBackHandler(showInfoModal, () => setShowInfoModal(false), 'hadith_info');
   useScrollLock(showInfoModal);
   useModalBackHandler(isDropdownOpen, () => setIsDropdownOpen(false), 'hadith_book_dropdown');
+  useScrollLock(isDropdownOpen);
 
   const focusedHadithId = useMemo(() => {
     const rawId = Number(searchParams.get('id'));

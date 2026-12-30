@@ -17,6 +17,7 @@ import AyahNumber from '../components/AyahNumber';
 import HadithExplanationModal from '../components/HadithExplanationModal';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { useScrollLock } from '../hooks/useScrollLock';
+import { getAppVersion } from '../utils/pwaUpdate';
 
 interface HomeCategory {
   id: string;
@@ -378,8 +379,8 @@ export default function Home() {
           <Heart size={14} className="text-rose-500" />
           <span>القائم على التطبيق</span>
         </button>
-        <div className="text-[10px] font-black text-slate-300 dark:text-slate-600 tracking-widest uppercase">
-          الاصدار V1.0
+        <div className="text-[10px] font-black text-slate-300 dark:text-slate-600 tracking-wide">
+          الإصدار <span dir="ltr">v{getAppVersion()}</span>
         </div>
       </section>
 
