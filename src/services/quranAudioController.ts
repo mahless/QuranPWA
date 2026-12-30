@@ -1,0 +1,950 @@
+import surahsData from '../data/surahs.json';
+import { useAudioStore } from '../store/useAudioStore';
+import {
+  AyahTiming,
+  PlaybackRange,
+  PlaybackRate,
+  ReciterId,
+  RepeatMode,
+  RepeatRange,
+  buildAyatTimingUrl,
+  buildDownloadedAudioKey,
+  buildSurahAudioUrl,
+  clampPlaybackRate,
+  evaluateRepeatBoundary,
+  getNextAyahTarget,
+  getNextSurahInRange,
+  getPrevAyahTarget,
+  getReciterById,
+  isPastRangeEnd,
+  normalizeRepeatRange,
+  parseAyatTimings,
+  resolveActiveAyahFromTime,
+  resolveSeekTimeForAyah,
+} from '../utils/quranAudioUtils';
+import {
+  clearAllDownloadedSurahs,
+  downloadSurahForOffline,
+  getCachedAyatTimings,
+  getCachedSurahBlobUrl,
+  reconcileDownloadedRecords,
+  removeDownloadedSurah,
+} from './quranAudioOffline';
+
+interface SurahMeta {
+  number: number;
+  name: string;
+  versesCount: number;
+}
+
+const surahsList = surahsData as SurahMeta[];
+
+function getSurahMeta(surahId: number): SurahMeta | undefined {
+  return surahsList.find((s) => s.number === surahId);
+}
+
+function getSurahVerseCount(surahId: number): number {
+  return getSurahMeta(surahId)?.versesCount ?? 0;
+}
+
+const timingCache = new Map<string, AyahTiming[]>();
+const timingRequests = new Map<string, Promise<AyahTiming[]>>();
+
+async function fetchAyatTimings(
+  readId: number,
+  reciterId: ReciterId,
+  surahId: number
+): Promise<AyahTiming[]> {
+  const cacheKey = `${readId}:${surahId}`;
+  const cached = timingCache.get(cacheKey);
+  if (cached) return cached;
+
+  const inflight = timingRequests.get(cacheKey);
+  if (inflight) return inflight;
+
+  const reciter = getReciterById(reciterId);
+  const url = buildAyatTimingUrl(reciter, surahId);
+
+  const promise = (async () => {
+    try {
+      // Try offline Cache API first so offline playback keeps exact ayah sync
+      const offlineTimings = await getCachedAyatTimings(reciterId, surahId);
+      if (offlineTimings && offlineTimings.length > 0) {
+        timingCache.set(cacheKey, offlineTimings);
+        return offlineTimings;
+      }
+
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        return [];
+      }
+
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 8000);
+      const response = await fetch(url, { signal: controller.signal });
+      window.clearTimeout(timeoutId);
+      if (!response.ok) return [];
+      const data = await response.json();
+      const parsed = parseAyatTimings(data);
+      if (parsed.length > 0) {
+        timingCache.set(cacheKey, parsed);
+      }
+      return parsed;
+    } catch {
+      return [];
+    } finally {
+      timingRequests.delete(cacheKey);
+    }
+  })();
+
+  timingRequests.set(cacheKey, promise);
+  return promise;
+}
+
+class QuranAudioController {
+  private audio: HTMLAudioElement | null = null;
+  private activeLoadToken = 0;
+  private activeBlobUrl: string | null = null;
+  private activeSourceKey: string | null = null;
+  private lastTrackedAyah: number | null = null;
+  private listenersBound = false;
+  private mediaHandlersBound = false;
+  private lastRangeStopKey: string | null = null;
+  private preloadedTimingKey: string | null = null;
+  private lastRepeatSeekTs = 0;
+  private sleepTimerTimeoutId: number | null = null;
+  private downloadAbortController: AbortController | null = null;
+  private downloadsReconciled = false;
+
+  private revokeActiveBlobUrl() {
+    if (this.activeBlobUrl) {
+      URL.revokeObjectURL(this.activeBlobUrl);
+      this.activeBlobUrl = null;
+    }
+  }
+
+  private ensureAudio(): HTMLAudioElement | null {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+    if (!this.audio) {
+      this.audio = new Audio();
+      this.audio.preload = 'auto';
+    }
+    this.audio.playbackRate = useAudioStore.getState().playbackRate;
+    if (!this.listenersBound) {
+      this.bindAudioListeners(this.audio);
+      this.listenersBound = true;
+    }
+    if (!this.mediaHandlersBound) {
+      this.bindMediaSessionHandlers();
+      this.mediaHandlersBound = true;
+    }
+    return this.audio;
+  }
+
+  private bindAudioListeners(audio: HTMLAudioElement) {
+    audio.addEventListener('loadstart', () => {
+      const state = useAudioStore.getState();
+      if (!state.isOpen) return;
+      state.patchPlayback({ isLoading: true, error: null });
+    });
+
+    audio.addEventListener('loadedmetadata', () => {
+      audio.playbackRate = useAudioStore.getState().playbackRate;
+      useAudioStore.getState().patchPlayback({
+        duration: Number.isFinite(audio.duration) ? audio.duration : 0,
+      });
+      this.updateMediaPositionState();
+    });
+
+    audio.addEventListener('canplay', () => {
+      audio.playbackRate = useAudioStore.getState().playbackRate;
+      useAudioStore.getState().patchPlayback({ isLoading: false });
+    });
+
+    audio.addEventListener('waiting', () => {
+      if (useAudioStore.getState().isPlaying) {
+        useAudioStore.getState().patchPlayback({ isLoading: true });
+      }
+    });
+
+    audio.addEventListener('playing', () => {
+      audio.playbackRate = useAudioStore.getState().playbackRate;
+      useAudioStore.getState().patchPlayback({ isPlaying: true, isLoading: false, error: null });
+      this.updateMediaMetadata();
+      this.updateMediaPositionState();
+    });
+
+    audio.addEventListener('pause', () => {
+      if (audio.ended) return;
+      useAudioStore.getState().patchPlayback({ isPlaying: false });
+      this.updateMediaPositionState();
+    });
+
+    audio.addEventListener('timeupdate', () => {
+      const state = useAudioStore.getState();
+      if (!state.isOpen || state.currentSurahId === null) return;
+
+      const currentTime = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+      const currentTimeMs = currentTime * 1000;
+
+      // 1. Evaluate Repeat for Memorization (ayah / range)
+      if (
+        (state.repeatMode === 'ayah' || state.repeatMode === 'range') &&
+        state.timings.length > 0 &&
+        Date.now() - this.lastRepeatSeekTs > 350
+      ) {
+        const repeatDecision = evaluateRepeatBoundary({
+          mode: state.repeatMode,
+          timings: state.timings,
+          currentTimeMs,
+          activeAyah: state.currentAyah,
+          repeatRange: state.repeatRange,
+          repeatRemaining: state.repeatRemaining,
+          repeatLimit: state.repeatLimit,
+        });
+
+        if (repeatDecision.action === 'seek' && typeof repeatDecision.seekSeconds === 'number') {
+          this.lastRepeatSeekTs = Date.now();
+          audio.currentTime = repeatDecision.seekSeconds;
+          if (typeof repeatDecision.targetAyah === 'number') {
+            this.lastTrackedAyah = repeatDecision.targetAyah;
+          }
+          state.patchPlayback({
+            currentTime: repeatDecision.seekSeconds,
+            ...(typeof repeatDecision.nextRemaining === 'number'
+              ? { repeatRemaining: repeatDecision.nextRemaining }
+              : {}),
+            ...(typeof repeatDecision.targetAyah === 'number'
+              ? { currentAyah: repeatDecision.targetAyah }
+              : {}),
+          });
+          return;
+        }
+      }
+
+      // 2. Stop cleanly at end of a custom Wird range (unless repeating a range/ayah inside it)
+      if (
+        state.playbackRange &&
+        state.repeatMode === 'none' &&
+        state.timings.length > 0 &&
+        isPastRangeEnd(state.timings, currentTimeMs, state.currentSurahId, state.playbackRange)
+      ) {
+        const stopKey = `${state.currentSurahId}:${state.playbackRange.endAyah}`;
+        if (this.lastRangeStopKey !== stopKey) {
+          this.lastRangeStopKey = stopKey;
+          audio.pause();
+          state.patchPlayback({
+            isPlaying: false,
+            currentTime,
+            currentAyah: state.playbackRange.endAyah,
+          });
+          return;
+        }
+      }
+
+      // 3. Resolve active ayah
+      let nextAyah = state.currentAyah;
+      if (state.timings.length > 0) {
+        const resolved = resolveActiveAyahFromTime(state.timings, currentTimeMs);
+        if (resolved !== null) {
+          nextAyah = resolved;
+        }
+      }
+
+      const ayahChanged = nextAyah !== this.lastTrackedAyah;
+      if (ayahChanged) {
+        this.lastTrackedAyah = nextAyah;
+        // Reset finite ayah repeat counter when advancing to a different ayah naturally
+        if (state.repeatMode === 'ayah' && state.repeatLimit > 0 && nextAyah !== null && nextAyah >= 1) {
+          state.patchPlayback({ repeatRemaining: state.repeatLimit });
+        }
+      }
+
+      state.patchPlayback({
+        currentTime,
+        duration: Number.isFinite(audio.duration) ? audio.duration : state.duration,
+        ...(ayahChanged ? { currentAyah: nextAyah } : {}),
+      });
+
+      if (ayahChanged) {
+        this.updateMediaMetadata();
+      }
+
+      // 4. Preload next surah timing JSON when approaching the end
+      if (
+        Number.isFinite(audio.duration) &&
+        audio.duration > 15 &&
+        audio.duration - currentTime < 15
+      ) {
+        const nextSurah = getNextSurahInRange(state.currentSurahId, state.playbackRange);
+        if (nextSurah !== null) {
+          const reciter = getReciterById(state.reciterId);
+          const preloadKey = `${reciter.readId}:${nextSurah}`;
+          if (this.preloadedTimingKey !== preloadKey) {
+            this.preloadedTimingKey = preloadKey;
+            void fetchAyatTimings(reciter.readId, reciter.id, nextSurah);
+          }
+        }
+      }
+    });
+
+    audio.addEventListener('ended', () => {
+      const state = useAudioStore.getState();
+      if (!state.isOpen || state.currentSurahId === null) return;
+
+      // Sleep timer: stop at end of surah
+      if (state.sleepTimerMode === 'end_of_surah') {
+        this.clearSleepTimer();
+        state.patchPlayback({ isPlaying: false, isLoading: false });
+        return;
+      }
+
+      // Repeat current surah loop
+      if (state.repeatMode === 'surah') {
+        const shouldRepeat = state.repeatLimit === 0 || state.repeatRemaining > 1;
+        if (shouldRepeat) {
+          if (state.repeatLimit > 0) {
+            state.patchPlayback({ repeatRemaining: state.repeatRemaining - 1 });
+          }
+          audio.currentTime = 0;
+          this.lastTrackedAyah = 0;
+          void audio.play().catch(() => {
+            state.patchPlayback({ isPlaying: false, isLoading: false });
+          });
+          return;
+        }
+        state.patchPlayback({ repeatMode: 'none', repeatRemaining: 0 });
+      }
+
+      const nextSurah = getNextSurahInRange(state.currentSurahId, state.playbackRange);
+      if (nextSurah !== null) {
+        void this.playSurah(nextSurah, {
+          startAyah: 1,
+          range: state.playbackRange,
+          autoPlay: true,
+        });
+      } else {
+        state.patchPlayback({ isPlaying: false, isLoading: false });
+      }
+    });
+
+    audio.addEventListener('error', () => {
+      const state = useAudioStore.getState();
+      if (!state.isOpen || !audio.getAttribute('src')) return;
+      const offline = typeof navigator !== 'undefined' && !navigator.onLine;
+      state.patchPlayback({
+        isPlaying: false,
+        isLoading: false,
+        error: offline
+          ? 'لا يوجد اتصال بالإنترنت وهذه السورة غير محمّلة على جهازك.'
+          : 'تعذر تحميل التلاوة. يرجى المحاولة مرة أخرى.',
+      });
+    });
+  }
+
+  private bindMediaSessionHandlers() {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    const session = navigator.mediaSession;
+    try {
+      session.setActionHandler('play', () => {
+        void this.resume();
+      });
+      session.setActionHandler('pause', () => {
+        this.pause();
+      });
+      session.setActionHandler('previoustrack', () => {
+        void this.prevAyah();
+      });
+      session.setActionHandler('nexttrack', () => {
+        void this.nextAyah();
+      });
+      session.setActionHandler('seekto', (details) => {
+        if (typeof details.seekTime === 'number' && Number.isFinite(details.seekTime)) {
+          this.seekToSeconds(details.seekTime);
+        }
+      });
+    } catch {
+      // Ignore unsupported action handlers
+    }
+  }
+
+  private updateMediaMetadata() {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    const state = useAudioStore.getState();
+    if (state.currentSurahId === null) return;
+    const surah = getSurahMeta(state.currentSurahId);
+    const reciter = getReciterById(state.reciterId);
+    const ayahLabel =
+      state.currentAyah !== null && state.currentAyah > 0
+        ? ` • الآية ${state.currentAyah}`
+        : state.currentAyah === 0
+          ? ' • البسملة'
+          : '';
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: `سورة ${surah?.name ?? state.currentSurahId}${ayahLabel}`,
+        artist: reciter.name,
+        album: `القرآن الكريم — ${reciter.rewaya} (${reciter.style})`,
+      });
+    } catch {
+      // Ignore MediaMetadata errors
+    }
+  }
+
+  private updateMediaPositionState() {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || !this.audio) return;
+    if (typeof navigator.mediaSession.setPositionState !== 'function') return;
+    const duration = this.audio.duration;
+    const position = this.audio.currentTime;
+    if (!Number.isFinite(duration) || duration <= 0 || !Number.isFinite(position)) return;
+    try {
+      navigator.mediaSession.setPositionState({
+        duration,
+        playbackRate: this.audio.playbackRate || 1,
+        position: Math.min(position, duration),
+      });
+    } catch {
+      // Ignore invalid position state errors
+    }
+  }
+
+  async playSurah(
+    surahId: number,
+    options: {
+      startAyah?: number;
+      range?: PlaybackRange | null;
+      autoPlay?: boolean;
+      reciterId?: ReciterId;
+    } = {}
+  ): Promise<void> {
+    const audio = this.ensureAudio();
+    if (!audio) return;
+
+    const token = ++this.activeLoadToken;
+    const store = useAudioStore.getState();
+    const reciterId = options.reciterId ?? store.reciterId;
+    const reciter = getReciterById(reciterId);
+    const startAyah = Math.max(1, options.startAyah ?? 1);
+    const range = options.range !== undefined ? options.range : store.playbackRange;
+    const autoPlay = options.autoPlay ?? true;
+    const remoteUrl = buildSurahAudioUrl(reciter, surahId);
+    const sourceKey = buildDownloadedAudioKey(reciterId, surahId);
+
+    this.lastRangeStopKey = null;
+    this.lastTrackedAyah = startAyah === 1 ? 0 : startAyah;
+
+    // Reset range repeat if switching surah
+    const isSurahChanged = store.currentSurahId !== null && store.currentSurahId !== surahId;
+    if (isSurahChanged && store.repeatMode === 'range') {
+      store.patchPlayback({ repeatMode: 'none', repeatRange: null, repeatRemaining: 0 });
+    }
+
+    const isSameSource = this.activeSourceKey === sourceKey && Boolean(audio.getAttribute('src'));
+
+    store.patchPlayback({
+      isOpen: true,
+      error: null,
+      isPlayerCollapsed: false,
+      currentSurahId: surahId,
+      playbackRange: range,
+      ...(options.reciterId ? { reciterId: options.reciterId } : {}),
+    });
+
+    // Fast path: same surah & reciter already loaded -> seek directly
+    if (isSameSource && store.timings.length > 0) {
+      const targetSec = resolveSeekTimeForAyah(store.timings, startAyah);
+      audio.currentTime = targetSec;
+      audio.playbackRate = useAudioStore.getState().playbackRate;
+      store.patchPlayback({
+        currentAyah: startAyah,
+        currentTime: targetSec,
+      });
+      this.lastTrackedAyah = startAyah;
+      this.updateMediaMetadata();
+      if (autoPlay) {
+        try {
+          await audio.play();
+        } catch {
+          store.patchPlayback({ isPlaying: false, isLoading: false });
+        }
+      }
+      return;
+    }
+
+    // Check dedicated offline audio Cache API first
+    const cachedBlobUrl = await getCachedSurahBlobUrl(reciterId, surahId);
+    if (this.activeLoadToken !== token) {
+      if (cachedBlobUrl) URL.revokeObjectURL(cachedBlobUrl);
+      return;
+    }
+
+    const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+    if (!cachedBlobUrl && isOffline) {
+      store.patchPlayback({
+        isOpen: true,
+        isPlaying: false,
+        isLoading: false,
+        isPlayingFromOfflineCache: false,
+        error: 'لا يوجد اتصال بالإنترنت وهذه السورة غير محمّلة على جهازك.',
+        currentSurahId: surahId,
+        currentAyah: startAyah,
+        playbackRange: range,
+        currentTime: 0,
+        duration: 0,
+        timings: [],
+        timingsAvailable: false,
+      });
+      return;
+    }
+
+    this.revokeActiveBlobUrl();
+    const resolvedSrc = cachedBlobUrl ?? remoteUrl;
+    if (cachedBlobUrl) {
+      this.activeBlobUrl = cachedBlobUrl;
+    }
+    this.activeSourceKey = sourceKey;
+
+    store.patchPlayback({
+      isLoading: true,
+      isPlayingFromOfflineCache: Boolean(cachedBlobUrl),
+      currentAyah: startAyah,
+      currentTime: 0,
+      duration: 0,
+      timings: [],
+      timingsAvailable: false,
+    });
+
+    audio.src = resolvedSrc;
+    audio.playbackRate = useAudioStore.getState().playbackRate;
+    audio.load();
+
+    let playPromise: Promise<void> | null = null;
+    if (autoPlay && startAyah <= 1) {
+      playPromise = audio.play().catch(() => {
+        if (this.activeLoadToken === token) {
+          useAudioStore.getState().patchPlayback({ isPlaying: false, isLoading: false });
+        }
+      });
+    }
+
+    const timings = await fetchAyatTimings(reciter.readId, reciter.id, surahId);
+    if (this.activeLoadToken !== token) return;
+
+    useAudioStore.getState().patchPlayback({
+      timings,
+      timingsAvailable: timings.length > 0,
+    });
+
+    if (startAyah > 1 && timings.length > 0) {
+      const seekSec = resolveSeekTimeForAyah(timings, startAyah);
+      const applySeekAndPlay = () => {
+        if (this.activeLoadToken !== token) return;
+        try {
+          audio.currentTime = seekSec;
+        } catch {
+          // Ignore seek errors before readyState
+        }
+        audio.playbackRate = useAudioStore.getState().playbackRate;
+        useAudioStore.getState().patchPlayback({
+          currentAyah: startAyah,
+          currentTime: seekSec,
+        });
+        this.lastTrackedAyah = startAyah;
+        this.updateMediaMetadata();
+        if (autoPlay) {
+          void audio.play().catch(() => {
+            if (this.activeLoadToken === token) {
+              useAudioStore.getState().patchPlayback({ isPlaying: false, isLoading: false });
+            }
+          });
+        } else {
+          useAudioStore.getState().patchPlayback({ isLoading: false });
+        }
+      };
+
+      if (audio.readyState >= 1) {
+        applySeekAndPlay();
+      } else {
+        audio.addEventListener('loadedmetadata', applySeekAndPlay, { once: true });
+      }
+    } else if (startAyah > 1 && autoPlay) {
+      void audio.play().catch(() => {
+        if (this.activeLoadToken === token) {
+          useAudioStore.getState().patchPlayback({ isPlaying: false, isLoading: false });
+        }
+      });
+    } else if (playPromise) {
+      await playPromise;
+    }
+
+    this.updateMediaMetadata();
+  }
+
+  async resume(): Promise<void> {
+    const audio = this.ensureAudio();
+    const state = useAudioStore.getState();
+    if (!audio || state.currentSurahId === null) return;
+
+    if (!audio.getAttribute('src') || state.error) {
+      await this.playSurah(state.currentSurahId, {
+        startAyah: Math.max(1, state.currentAyah ?? 1),
+        range: state.playbackRange,
+        autoPlay: true,
+      });
+      return;
+    }
+
+    try {
+      audio.playbackRate = state.playbackRate;
+      state.patchPlayback({ error: null });
+      await audio.play();
+    } catch {
+      state.patchPlayback({ isPlaying: false, isLoading: false });
+    }
+  }
+
+  pause(): void {
+    if (!this.audio) return;
+    this.audio.pause();
+    useAudioStore.getState().patchPlayback({ isPlaying: false });
+  }
+
+  async togglePlay(): Promise<void> {
+    if (useAudioStore.getState().isPlaying) {
+      this.pause();
+    } else {
+      await this.resume();
+    }
+  }
+
+  seekToSeconds(seconds: number): void {
+    const audio = this.audio;
+    if (!audio || !Number.isFinite(seconds)) return;
+    const clamped = Math.max(
+      0,
+      Number.isFinite(audio.duration) ? Math.min(seconds, audio.duration) : seconds
+    );
+    try {
+      audio.currentTime = clamped;
+    } catch {
+      return;
+    }
+    const state = useAudioStore.getState();
+    const activeAyah =
+      state.timings.length > 0
+        ? resolveActiveAyahFromTime(state.timings, clamped * 1000)
+        : state.currentAyah;
+    this.lastTrackedAyah = activeAyah;
+    this.lastRangeStopKey = null;
+    state.patchPlayback({
+      currentTime: clamped,
+      ...(activeAyah !== null ? { currentAyah: activeAyah } : {}),
+    });
+    this.updateMediaPositionState();
+  }
+
+  async nextAyah(): Promise<void> {
+    const state = useAudioStore.getState();
+    if (state.currentSurahId === null) return;
+    const verseCount = getSurahVerseCount(state.currentSurahId);
+    const target = getNextAyahTarget(
+      state.currentSurahId,
+      state.currentAyah ?? 1,
+      verseCount,
+      state.playbackRange
+    );
+    if (!target) return;
+
+    if (target.surahId !== state.currentSurahId) {
+      await this.playSurah(target.surahId, {
+        startAyah: target.ayah,
+        range: state.playbackRange,
+        autoPlay: state.isPlaying,
+      });
+      return;
+    }
+
+    if (state.timings.length > 0) {
+      const seekSec = resolveSeekTimeForAyah(state.timings, target.ayah);
+      this.seekToSeconds(seekSec);
+      state.patchPlayback({
+        currentAyah: target.ayah,
+        ...(state.repeatMode === 'ayah' && state.repeatLimit > 0
+          ? { repeatRemaining: state.repeatLimit }
+          : {}),
+      });
+      this.lastTrackedAyah = target.ayah;
+      this.updateMediaMetadata();
+    }
+  }
+
+  async prevAyah(): Promise<void> {
+    const state = useAudioStore.getState();
+    if (state.currentSurahId === null) return;
+    const target = getPrevAyahTarget(
+      state.currentSurahId,
+      state.currentAyah ?? 1,
+      state.playbackRange,
+      getSurahVerseCount
+    );
+    if (!target) return;
+
+    if (target.surahId !== state.currentSurahId) {
+      await this.playSurah(target.surahId, {
+        startAyah: target.ayah,
+        range: state.playbackRange,
+        autoPlay: state.isPlaying,
+      });
+      return;
+    }
+
+    if (state.timings.length > 0) {
+      const seekSec = resolveSeekTimeForAyah(state.timings, target.ayah);
+      this.seekToSeconds(seekSec);
+      state.patchPlayback({
+        currentAyah: target.ayah,
+        ...(state.repeatMode === 'ayah' && state.repeatLimit > 0
+          ? { repeatRemaining: state.repeatLimit }
+          : {}),
+      });
+      this.lastTrackedAyah = target.ayah;
+      this.updateMediaMetadata();
+    } else {
+      this.seekToSeconds(0);
+    }
+  }
+
+  async selectReciter(reciterId: ReciterId): Promise<void> {
+    const state = useAudioStore.getState();
+    const prevReciterId = state.reciterId;
+    state.setReciterId(reciterId);
+    state.setReciterModalOpen(false);
+
+    if (prevReciterId === reciterId) return;
+    if (state.isOpen && state.currentSurahId !== null) {
+      const shouldResume = state.isPlaying;
+      const resumeAyah = Math.max(1, state.currentAyah ?? 1);
+      await this.playSurah(state.currentSurahId, {
+        startAyah: resumeAyah,
+        range: state.playbackRange,
+        autoPlay: shouldResume,
+        reciterId,
+      });
+    }
+  }
+
+  // ---------- Phase 2: Speed ----------
+  setPlaybackRate(rate: PlaybackRate): void {
+    const safe = clampPlaybackRate(rate);
+    useAudioStore.getState().setPlaybackRate(safe);
+    if (this.audio) {
+      this.audio.playbackRate = safe;
+    }
+    this.updateMediaPositionState();
+  }
+
+  // ---------- Phase 2: Repeat for Memorization ----------
+  setRepeatConfig(config: {
+    mode: RepeatMode;
+    limit?: number;
+    range?: RepeatRange | null;
+  }): void {
+    const state = useAudioStore.getState();
+    const surahId = state.currentSurahId;
+    const verseCount = surahId ? getSurahVerseCount(surahId) : 1;
+    const nextLimit = config.limit !== undefined ? Math.max(0, Math.floor(config.limit)) : state.repeatLimit;
+
+    let nextRange: RepeatRange | null = null;
+    if (config.mode === 'range') {
+      const fallbackAyah = Math.max(1, state.currentAyah ?? 1);
+      const raw = config.range ?? state.repeatRange ?? { fromAyah: fallbackAyah, toAyah: Math.min(verseCount, fallbackAyah + 2) };
+      nextRange = normalizeRepeatRange(raw.fromAyah, raw.toAyah, verseCount);
+    }
+
+    state.patchPlayback({
+      repeatMode: config.mode,
+      repeatLimit: nextLimit,
+      repeatRemaining: nextLimit,
+      repeatRange: nextRange,
+    });
+
+    // When activating range repeat, jump immediately to the start of the chosen range if outside
+    if (config.mode === 'range' && nextRange && state.timings.length > 0) {
+      const current = state.currentAyah ?? 0;
+      if (current < nextRange.fromAyah || current > nextRange.toAyah) {
+        const startSec = resolveSeekTimeForAyah(state.timings, nextRange.fromAyah);
+        this.seekToSeconds(startSec);
+      }
+    }
+  }
+
+  // ---------- Phase 2: Sleep Timer ----------
+  clearSleepTimer(): void {
+    if (this.sleepTimerTimeoutId !== null) {
+      window.clearTimeout(this.sleepTimerTimeoutId);
+      this.sleepTimerTimeoutId = null;
+    }
+    useAudioStore.getState().patchPlayback({
+      sleepTimerMode: 'off',
+      sleepTimerEndsAt: null,
+    });
+  }
+
+  setSleepTimerMinutes(minutes: number): void {
+    this.clearSleepTimer();
+    const safeMinutes = Math.max(1, Math.round(minutes));
+    const durationMs = safeMinutes * 60 * 1000;
+    const endsAt = Date.now() + durationMs;
+    useAudioStore.getState().patchPlayback({
+      sleepTimerMode: 'minutes',
+      sleepTimerEndsAt: endsAt,
+    });
+    this.sleepTimerTimeoutId = window.setTimeout(() => {
+      this.sleepTimerTimeoutId = null;
+      this.pause();
+      useAudioStore.getState().patchPlayback({
+        sleepTimerMode: 'off',
+        sleepTimerEndsAt: null,
+      });
+    }, durationMs);
+  }
+
+  setSleepTimerEndOfSurah(): void {
+    this.clearSleepTimer();
+    useAudioStore.getState().patchPlayback({
+      sleepTimerMode: 'end_of_surah',
+      sleepTimerEndsAt: null,
+    });
+  }
+
+  // ---------- Phase 2: Offline Audio Downloads ----------
+  async ensureDownloadsReconciled(): Promise<void> {
+    if (this.downloadsReconciled) return;
+    this.downloadsReconciled = true;
+    const verified = await reconcileDownloadedRecords();
+    useAudioStore.getState().patchPlayback({ downloadedMap: verified });
+  }
+
+  async downloadSurah(reciterId: ReciterId, surahId: number): Promise<void> {
+    const key = buildDownloadedAudioKey(reciterId, surahId);
+    const state = useAudioStore.getState();
+
+    // Cancel any existing download first
+    if (this.downloadAbortController) {
+      this.downloadAbortController.abort();
+      this.downloadAbortController = null;
+    }
+
+    const abortController = new AbortController();
+    this.downloadAbortController = abortController;
+
+    state.patchPlayback({
+      downloadingKey: key,
+      downloadProgress: 0,
+      downloadError: null,
+    });
+
+    try {
+      const record = await downloadSurahForOffline(reciterId, surahId, {
+        signal: abortController.signal,
+        onProgress: (percent) => {
+          if (this.downloadAbortController === abortController) {
+            useAudioStore.getState().patchPlayback({ downloadProgress: percent });
+          }
+        },
+      });
+
+      const latest = useAudioStore.getState();
+      const nextMap = { ...latest.downloadedMap, [record.key]: record };
+      latest.patchPlayback({
+        downloadedMap: nextMap,
+        downloadingKey: null,
+        downloadProgress: 0,
+        downloadError: null,
+        ...(this.activeSourceKey === record.key ? { isPlayingFromOfflineCache: true } : {}),
+      });
+    } catch (error) {
+      if (abortController.signal.aborted) {
+        useAudioStore.getState().patchPlayback({
+          downloadingKey: null,
+          downloadProgress: 0,
+        });
+        return;
+      }
+      const message =
+        error instanceof Error ? error.message : 'تعذر تحميل السورة للاستماع بدون إنترنت.';
+      useAudioStore.getState().patchPlayback({
+        downloadingKey: null,
+        downloadProgress: 0,
+        downloadError: message,
+      });
+    } finally {
+      if (this.downloadAbortController === abortController) {
+        this.downloadAbortController = null;
+      }
+    }
+  }
+
+  cancelDownload(): void {
+    if (this.downloadAbortController) {
+      this.downloadAbortController.abort();
+      this.downloadAbortController = null;
+    }
+    useAudioStore.getState().patchPlayback({
+      downloadingKey: null,
+      downloadProgress: 0,
+      downloadError: null,
+    });
+  }
+
+  async deleteDownloadedSurah(reciterId: ReciterId, surahId: number): Promise<void> {
+    const updated = await removeDownloadedSurah(reciterId, surahId);
+    const key = buildDownloadedAudioKey(reciterId, surahId);
+    useAudioStore.getState().patchPlayback({
+      downloadedMap: updated,
+      ...(this.activeSourceKey === key ? { isPlayingFromOfflineCache: false } : {}),
+    });
+  }
+
+  async clearAllDownloads(): Promise<void> {
+    await clearAllDownloadedSurahs();
+    useAudioStore.getState().patchPlayback({
+      downloadedMap: {},
+      isPlayingFromOfflineCache: false,
+      downloadError: null,
+    });
+  }
+
+  async retry(): Promise<void> {
+    const state = useAudioStore.getState();
+    if (state.currentSurahId === null) return;
+    await this.playSurah(state.currentSurahId, {
+      startAyah: Math.max(1, state.currentAyah ?? 1),
+      range: state.playbackRange,
+      autoPlay: true,
+    });
+  }
+
+  close(): void {
+    this.activeLoadToken += 1;
+    this.activeSourceKey = null;
+    this.lastTrackedAyah = null;
+    this.lastRangeStopKey = null;
+    this.clearSleepTimer();
+    this.revokeActiveBlobUrl();
+    if (this.audio) {
+      this.audio.pause();
+      this.audio.removeAttribute('src');
+      this.audio.load();
+    }
+    if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.metadata = null;
+      } catch {
+        // Ignore cleanup errors
+      }
+    }
+    useAudioStore.getState().resetPlayback();
+  }
+}
+
+export const quranAudioController = new QuranAudioController();

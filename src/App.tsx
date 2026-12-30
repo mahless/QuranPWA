@@ -12,6 +12,10 @@ import { syncOfflineAssets } from './utils/offlineCache';
 import { isChunkLoadErrorMessage, recoverFromChunkError } from './utils/pwaUpdate';
 import { useWakeLock } from './hooks/useWakeLock';
 import { isReadingRoute } from './utils/wakeLockUtils';
+import QuranAudioPlayer from './components/QuranAudioPlayer';
+import ReciterPickerModal from './components/ReciterPickerModal';
+import AudioOptionsModal from './components/AudioOptionsModal';
+import { useAudioStore } from './store/useAudioStore';
 
 let devReloadScheduled = false;
 const devImporters: Array<() => Promise<unknown>> = [];
@@ -193,10 +197,11 @@ class RouteErrorBoundaryInner extends React.Component<
 
 function AppContent() {
   const { theme, uiFontSize, keepScreenAwake, resetModalCount } = useStore();
+  const isAudioPlaying = useAudioStore((state) => state.isPlaying);
   const [isDark, setIsDark] = useState(false);
   const location = useLocation();
 
-  useWakeLock(keepScreenAwake && isReadingRoute(location.pathname));
+  useWakeLock(keepScreenAwake && (isReadingRoute(location.pathname) || isAudioPlaying));
 
   React.useEffect(() => {
     const root = window.document.documentElement;
@@ -391,6 +396,9 @@ function AppContent() {
       <OfflineIndicator />
       <PWAInstallButton variant="floating" />
       <ScrollToTopButton />
+      <QuranAudioPlayer />
+      <ReciterPickerModal />
+      <AudioOptionsModal />
       <BottomNav />
 
       {/* Bottom safe area background (to ensure area below nav is solid) */}

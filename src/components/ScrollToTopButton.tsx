@@ -3,11 +3,14 @@ import { ArrowUp } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useLocation } from 'react-router-dom';
 import { useStore } from '../store/useStore';
+import { useAudioStore } from '../store/useAudioStore';
 import { SCROLL_TO_TOP_EVENT, shouldShowScrollToTop } from '../utils/scrollTopUtils';
 
 export default function ScrollToTopButton() {
   const { pathname, search } = useLocation();
   const modalCount = useStore((state) => state.modalCount);
+  const isAudioOpen = useAudioStore((state) => state.isOpen);
+  const isAudioCollapsed = useAudioStore((state) => state.isPlayerCollapsed);
   const [isVisible, setIsVisible] = useState(false);
 
   const evaluateVisibility = useCallback(() => {
@@ -69,7 +72,13 @@ export default function ScrollToTopButton() {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.85, y: 8 }}
           transition={{ duration: 0.18, ease: 'easeOut' }}
-          className="fixed left-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-[56] w-11 h-11 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-2 border-primary/65 dark:border-emerald-400/75 text-primary dark:text-emerald-400 shadow-lg shadow-black/10 dark:shadow-black/35 flex items-center justify-center active:scale-90 hover:bg-primary/5 dark:hover:bg-emerald-500/10 transition-colors cursor-pointer"
+          className={`fixed left-4 ${
+            isAudioOpen
+              ? isAudioCollapsed
+                ? 'bottom-[calc(9.6rem+env(safe-area-inset-bottom))]'
+                : 'bottom-[calc(10.85rem+env(safe-area-inset-bottom))]'
+              : 'bottom-[calc(5.85rem+env(safe-area-inset-bottom))]'
+          } z-[56] w-11 h-11 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-2 border-primary/65 dark:border-emerald-400/75 text-primary dark:text-emerald-400 shadow-lg shadow-black/10 dark:shadow-black/35 flex items-center justify-center active:scale-90 hover:bg-primary/5 dark:hover:bg-emerald-500/10 transition-all cursor-pointer`}
         >
           <ArrowUp size={20} strokeWidth={2.4} />
         </motion.button>

@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, Settings, Share2, Type, Eye, EyeOff, Bookmark, BookmarkCheck, Search, X, CheckCircle2, Play, Pause, Zap, ScrollText, BookOpen } from 'lucide-react';
+import { ArrowRight, Settings, Share2, Type, Eye, EyeOff, Bookmark, BookmarkCheck, Search, X, CheckCircle2, ScrollText, BookOpen } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import surahsData from '../data/surahs.json';
 import storiesData from '../data/stories.json';
@@ -35,6 +35,10 @@ import {
 import { getGlobalVerseIndex, getNextWirdRange, getWirdPortionOption, TOTAL_VERSES } from '../utils/wirdUtils';
 import { SCROLL_TO_TOP_EVENT } from '../utils/scrollTopUtils';
 import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
+import { useAudioStore } from '../store/useAudioStore';
+import { useReadingDockStore } from '../store/useReadingDockStore';
+import { quranAudioController } from '../services/quranAudioController';
+import { PlaybackRange } from '../utils/quranAudioUtils';
 
 export default function SurahDetails() {
   const { id } = useParams();
@@ -52,6 +56,13 @@ export default function SurahDetails() {
   const isWird = queryParams.get('wird') === 'true';
   const { settings: wirdSettings, markAsRead } = useWirdStore();
   const isMarkingWirdRef = useRef(false);
+
+  const audioIsOpen = useAudioStore((state) => state.isOpen);
+  const audioIsPlaying = useAudioStore((state) => state.isPlaying);
+  const audioSurahId = useAudioStore((state) => state.currentSurahId);
+  const audioAyah = useAudioStore((state) => state.currentAyah);
+  const followRecitation = useAudioStore((state) => state.followRecitation);
+  const lastAutoScrolledAyahKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     isMarkingWirdRef.current = false;
@@ -124,6 +135,33 @@ export default function SurahDetails() {
     return Number.isFinite(n) && n >= 1 ? n : null;
   }, [startAyahParam]);
 
+  const activePlaybackRange: PlaybackRange | null = useMemo(() => {
+    if (isWird && startAyahParam && endSurahParam && endAyahParam && surahMetadata) {
+      const sAyah = parseInt(startAyahParam, 10);
+      const eSurah = parseInt(endSurahParam, 10);
+      const eAyah = parseInt(endAyahParam, 10);
+      if (Number.isFinite(sAyah) && Number.isFinite(eSurah) && Number.isFinite(eAyah)) {
+        return {
+          startSurah: surahMetadata.number,
+          startAyah: Math.max(1, sAyah),
+          endSurah: eSurah,
+          endAyah: Math.max(1, eAyah),
+          label: 'الورد اليومي',
+        };
+      }
+    }
+    if (isJuz30Page) {
+      return {
+        startSurah: 78,
+        startAyah: 1,
+        endSurah: 114,
+        endAyah: 6,
+        label: 'الجزء الثلاثون',
+      };
+    }
+    return null;
+  }, [isWird, startAyahParam, endSurahParam, endAyahParam, surahMetadata, isJuz30Page]);
+
   // Auto Scroll States
   const [isAutoScrolling, setIsAutoScrolling] = useState(false);
   const [scrollSpeed, setScrollSpeed] = useState<5 | 10 | 15 | 20>(5); // pixels per second
@@ -153,6 +191,96 @@ export default function SurahDetails() {
     lastScrollYRef.current = 0;
     window.scrollTo(0, 0);
   }, [id, location.search]);
+
+  // Pause free auto-scroll when audio recitation is actively following ayahs
+  useEffect(() => {
+    if (audioIsPlaying && followRecitation && isAutoScrolling) {
+      setIsAutoScrolling(false);
+    }
+  }, [audioIsPlaying, followRecitation, isAutoScrolling]);
+
+  // Smoothly scroll the active recited ayah into view
+  useEffect(() => {
+    if (!audioIsOpen || !audioIsPlaying || !followRecitation) return;
+    if (audioSurahId === null || audioAyah === null || audioAyah < 1) return;
+    const key = `${audioSurahId}:${audioAyah}`;
+    if (lastAutoScrolledAyahKeyRef.current === key) return;
+
+    const el = document.getElementById(`verse-s${audioSurahId}-v${audioAyah}`);
+    if (!el) return;
+
+    lastAutoScrolledAyahKeyRef.current = key;
+    const rect = el.getBoundingClientRect();
+    const isComfortable = rect.top >= window.innerHeight * 0.18 && rect.bottom <= window.innerHeight * 0.72;
+    if (isComfortable) return;
+
+    isProgrammaticScrollRef.current = true;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (programmaticScrollTimeoutRef.current !== null) {
+      window.clearTimeout(programmaticScrollTimeoutRef.current);
+    }
+    programmaticScrollTimeoutRef.current = window.setTimeout(() => {
+      isProgrammaticScrollRef.current = false;
+      lastScrollYRef.current = window.scrollY;
+    }, 700);
+  }, [audioIsOpen, audioIsPlaying, followRecitation, audioSurahId, audioAyah]);
+
+  const handleToggleSurahAudio = () => {
+    if (!surahMetadata) return;
+    const isCurrentSurahLoaded = audioIsOpen && audioSurahId === surahMetadata.number;
+    if (isCurrentSurahLoaded) {
+      void quranAudioController.togglePlay();
+      return;
+    }
+    const startAyah =
+      activePlaybackRange && activePlaybackRange.startSurah === surahMetadata.number
+        ? activePlaybackRange.startAyah
+        : 1;
+    setIsAutoScrolling(false);
+    void quranAudioController.playSurah(surahMetadata.number, {
+      startAyah,
+      range: activePlaybackRange,
+      autoPlay: true,
+    });
+  };
+
+  const handleToggleAutoScroll = () => {
+    const next = !isAutoScrolling;
+    if (next && audioIsPlaying) {
+      useAudioStore.getState().setFollowRecitation(false);
+    }
+    setIsAutoScrolling(next);
+  };
+
+  const toggleAutoScrollRef = useRef(handleToggleAutoScroll);
+  toggleAutoScrollRef.current = handleToggleAutoScroll;
+  const cycleSpeedRef = useRef(cycleSpeed);
+  cycleSpeedRef.current = cycleSpeed;
+  const toggleSurahAudioRef = useRef(handleToggleSurahAudio);
+  toggleSurahAudioRef.current = handleToggleSurahAudio;
+
+  // Dock reading controls seamlessly with QuranAudioPlayer
+  useEffect(() => {
+    const { setControls, clearControls } = useReadingDockStore.getState();
+    if (isFocusMode || !surahMetadata) {
+      clearControls();
+      return;
+    }
+    setControls({
+      isAutoScrolling,
+      scrollSpeed,
+      speedLabel: speedLabels[scrollSpeed],
+      onToggleAutoScroll: () => toggleAutoScrollRef.current(),
+      onCycleSpeed: () => cycleSpeedRef.current(),
+      onToggleAudio: () => toggleSurahAudioRef.current(),
+    });
+  }, [isFocusMode, isAutoScrolling, scrollSpeed, surahMetadata?.number]);
+
+  useEffect(() => {
+    return () => {
+      useReadingDockStore.getState().clearControls();
+    };
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -584,7 +712,7 @@ export default function SurahDetails() {
   }
 
   return (
-    <div className={`${isWird ? 'pb-32' : 'pb-20'} pt-28 px-2 max-w-2xl mx-auto`}>
+    <div className={`${audioIsOpen ? (isWird ? 'pb-52' : 'pb-44') : (isWird ? 'pb-32' : 'pb-20')} pt-28 px-2 max-w-2xl mx-auto`}>
       <AnimatePresence>
         {isHeaderVisible && (
           <motion.div 
@@ -825,7 +953,11 @@ export default function SurahDetails() {
                   {surahMetadata.number === 1 ? (
                     <span
                       id="verse-s1-v1"
-                      className="quran-text quran-text-center !text-primary dark:!text-emerald-400 drop-shadow-sm leading-tight px-2 sm:px-4 mx-auto block text-center max-w-full"
+                      className={`quran-text quran-text-center !text-primary dark:!text-emerald-400 drop-shadow-sm leading-tight px-2 sm:px-4 mx-auto block text-center max-w-full rounded-xl transition-colors duration-300 ${
+                        audioIsOpen && audioSurahId === 1 && audioAyah === 1
+                          ? 'bg-emerald-500/15 dark:bg-emerald-400/20 ring-1 ring-emerald-500/30 py-1'
+                          : ''
+                      }`}
                       style={{ fontSize: `min(${fontSize}px, 11vw)`, maxWidth: '100%' }}
                     >
                       <FormattedQuranText text={verses.find(v => v.surahId === 1 && v.number === 1)?.text || ''} />
@@ -932,7 +1064,11 @@ export default function SurahDetails() {
                       })()}
                       <span 
                         id={`verse-s${verse.surahId}-v${verse.number}`}
-                        className="inline transition-colors duration-500 cursor-pointer"
+                        className={`inline transition-colors duration-300 cursor-pointer rounded-md ${
+                          audioIsOpen && audioSurahId === verse.surahId && audioAyah === verse.number
+                            ? 'bg-emerald-500/15 dark:bg-emerald-400/20 text-emerald-950 dark:text-emerald-50 shadow-[0_0_0_2px_rgba(16,185,129,0.18)] box-decoration-clone'
+                            : ''
+                        }`}
                         onClick={() => handleVerseClick(verse)}
                       >
                         <FormattedQuranText text={verse.text} />
@@ -1115,70 +1251,6 @@ export default function SurahDetails() {
       )}
       </div>
 
-      {/* Auto Scroll Controls */}
-      <AnimatePresence>
-        {!isFocusMode && (
-          <div 
-            className="fixed bottom-16 left-0 right-0 z-[55] px-4 flex justify-center pointer-events-none overflow-x-clip"
-          >
-            <motion.div 
-              layout
-              drag
-              dragMomentum={false}
-              dragConstraints={{ top: -400, bottom: 40, left: -80, right: 80 }}
-              initial={{ y: 100, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 100, opacity: 0 }}
-              whileDrag={{ scale: 1.05 }}
-              className="glass p-1.5 rounded-full shadow-2xl flex items-center gap-1.5 pointer-events-auto border border-white/20 dark:border-white/10 bg-white/85 dark:bg-slate-900/85 backdrop-blur-2xl ring-1 ring-black/5 dark:ring-white/10"
-            >
-              <button
-                onClick={() => setIsAutoScrolling(!isAutoScrolling)}
-                className={`w-9 h-9 rounded-full flex items-center justify-center transition-all ${
-                  isAutoScrolling 
-                    ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/30' 
-                    : 'bg-primary dark:bg-emerald-500 text-white shadow-lg shadow-primary/30 dark:shadow-emerald-500/30'
-                } active:scale-90`}
-              >
-                {isAutoScrolling ? <Pause size={18} fill="currentColor" /> : <Play size={18} className="mr-0.5" fill="currentColor" />}
-              </button>
-              
-              <div className="h-6 w-[1px] bg-black/5 dark:bg-white/10 mx-0.5" />
-              
-              <button
-                onClick={cycleSpeed}
-                className="px-3 py-1.5 rounded-full bg-black/5 dark:bg-white/5 text-slate-700 dark:text-slate-300 font-bold text-sm active:bg-black/10 dark:active:bg-white/10 transition-colors flex items-center gap-2 min-w-[64px]"
-                title={`سرعة التمرير: ${speedLabels[scrollSpeed]}`}
-                aria-label={`سرعة التمرير: ${speedLabels[scrollSpeed]}`}
-              >
-                <div className="flex items-end gap-[2px] h-3.5">
-                  <div className={`w-[3px] rounded-full transition-all ${scrollSpeed >= 5 ? 'bg-primary dark:bg-emerald-400 h-1.5' : 'bg-slate-300 dark:bg-slate-600 h-1'}`} />
-                  <div className={`w-[3px] rounded-full transition-all ${scrollSpeed >= 10 ? 'bg-primary dark:bg-emerald-400 h-2' : 'bg-slate-300 dark:bg-slate-600 h-1'}`} />
-                  <div className={`w-[3px] rounded-full transition-all ${scrollSpeed >= 15 ? 'bg-primary dark:bg-emerald-400 h-2.5' : 'bg-slate-300 dark:bg-slate-600 h-1'}`} />
-                  <div className={`w-[3px] rounded-full transition-all ${scrollSpeed >= 20 ? 'bg-primary dark:bg-emerald-400 h-3.5' : 'bg-slate-300 dark:bg-slate-600 h-1'}`} />
-                </div>
-                <Zap size={10} className={isAutoScrolling ? 'text-amber-500 animate-pulse' : 'opacity-30'} />
-              </button>
-
-              {isAutoScrolling && (
-                <motion.div
-                  initial={{ width: 0, opacity: 0 }}
-                  animate={{ width: 'auto', opacity: 1 }}
-                  className="overflow-hidden"
-                >
-                  <button
-                    onClick={() => setIsAutoScrolling(false)}
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 active:text-red-500 transition-colors"
-                  >
-                    <X size={16} />
-                  </button>
-                </motion.div>
-              )}
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
       <VerseExplanationModal
         isOpen={!!selectedTafsirVerse}
         onClose={() => {
@@ -1200,6 +1272,21 @@ export default function SurahDetails() {
           selectedTafsirVerse
             ? wordMeaningsData[`${selectedTafsirVerse.surahId}:${selectedTafsirVerse.number}`]
             : []
+        }
+        onPlayFromVerse={
+          selectedTafsirVerse
+            ? () => {
+                const verse = selectedTafsirVerse;
+                setSelectedTafsirVerse(null);
+                setWasAutoScrolling(false);
+                setIsAutoScrolling(false);
+                void quranAudioController.playSurah(verse.surahId, {
+                  startAyah: verse.number,
+                  range: activePlaybackRange,
+                  autoPlay: true,
+                });
+              }
+            : undefined
         }
       />
     </div>

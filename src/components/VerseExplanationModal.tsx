@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Lightbulb, BookOpen } from 'lucide-react';
+import { X, Lightbulb, BookOpen, Headphones } from 'lucide-react';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { useScrollLock } from '../hooks/useScrollLock';
 import AyahNumber from './AyahNumber';
@@ -16,6 +16,7 @@ interface VerseExplanationModalProps {
   explanation: string;
   wordMeanings?: { w: string; m: string }[];
   sourceLabel?: string;
+  onPlayFromVerse?: () => void;
 }
 
 export default function VerseExplanationModal({ 
@@ -26,7 +27,8 @@ export default function VerseExplanationModal({
   ayahNumber,
   explanation,
   wordMeanings = [],
-  sourceLabel = 'التفسير الميسر & السراج في غريب القرآن'
+  sourceLabel = 'التفسير الميسر & السراج في غريب القرآن',
+  onPlayFromVerse,
 }: VerseExplanationModalProps) {
   
   // Handle hardware back button to close modal
@@ -84,10 +86,22 @@ export default function VerseExplanationModal({
             <div className="flex-grow overflow-y-auto overflow-x-hidden px-5 sm:px-6 py-4 custom-scrollbar no-scrollbar text-right break-words">
               <div className="space-y-6">
                 {verseText && (
-                  <div className="p-4 rounded-2xl bg-emerald-500/5 dark:bg-emerald-500/10 border border-emerald-500/15 text-center">
+                  <div className="p-4 rounded-2xl bg-emerald-500/5 dark:bg-emerald-500/10 border border-emerald-500/15 text-center space-y-3">
                     <p className="quran-text-center text-2xl leading-[1.72] text-slate-900 dark:text-emerald-50">
                       <FormattedQuranText text={verseText} />
                     </p>
+                    {onPlayFromVerse && (
+                      <div className="flex justify-center pt-1">
+                        <button
+                          type="button"
+                          onClick={onPlayFromVerse}
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary dark:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow-md shadow-primary/20 dark:shadow-emerald-500/20 active:scale-95 transition-transform"
+                        >
+                          <Headphones size={16} />
+                          <span>الاستماع من هذه الآية</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
 

@@ -1,0 +1,237 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  RECITERS,
+  buildAyatTimingUrl,
+  buildDownloadedAudioKey,
+  buildSurahAudioUrl,
+  clampPlaybackRate,
+  evaluateRepeatBoundary,
+  formatAudioTime,
+  formatBytesArabic,
+  formatSleepCountdown,
+  formatSurahNumber,
+  getNextAyahTarget,
+  getPrevAyahTarget,
+  getReciterById,
+  isPastRangeEnd,
+  normalizeRepeatRange,
+  parseAyatTimings,
+  resolveActiveAyahFromTime,
+  resolveSeekTimeForAyah,
+} from './quranAudioUtils';
+
+test('RECITERS contains all 4 requested reciters with unique IDs and readIds', () => {
+  assert.equal(RECITERS.length, 4);
+  const ids = new Set(RECITERS.map((r) => r.id));
+  const readIds = new Set(RECITERS.map((r) => r.readId));
+  assert.equal(ids.size, 4);
+  assert.equal(readIds.size, 4);
+  assert.ok(RECITERS.some((r) => r.name.includes('المنشاوي')));
+  assert.ok(RECITERS.some((r) => r.name.includes('الحصري')));
+  assert.ok(RECITERS.some((r) => r.name.includes('السديس')));
+  assert.ok(RECITERS.some((r) => r.name.includes('بدر التركي')));
+});
+
+test('formatSurahNumber and URL builders produce valid mp3quran CDN URLs', () => {
+  assert.equal(formatSurahNumber(1), '001');
+  assert.equal(formatSurahNumber(9), '009');
+  assert.equal(formatSurahNumber(114), '114');
+
+  const badr = getReciterById('badr_turki');
+  assert.equal(
+    buildSurahAudioUrl(badr, 2),
+    'https://cdn.mp3quran.net/audio/badr-turki/r1/002.mp3'
+  );
+  assert.equal(
+    buildAyatTimingUrl(badr, 2),
+    'https://www.mp3quran.net/api/v3/ayat_timing?surah=2&read=254'
+  );
+});
+
+test('getReciterById falls back to default reciter for unknown ID', () => {
+  assert.equal(getReciterById('unknown').id, 'minshawi');
+  assert.equal(getReciterById(null).id, 'minshawi');
+});
+
+test('parseAyatTimings filters malformed entries and sorts by start_time', () => {
+  const parsed = parseAyatTimings([
+    { ayah: 2, start_time: 5000, end_time: 9000 },
+    { ayah: -1, start_time: 0, end_time: 1000 },
+    { ayah: 1, start_time: 1000, end_time: 4500 },
+    { ayah: 3, start_time: 10000, end_time: 8000 }, // invalid end < start
+    null,
+  ]);
+  assert.deepEqual(parsed, [
+    { ayah: 1, start_time: 1000, end_time: 4500 },
+    { ayah: 2, start_time: 5000, end_time: 9000 },
+  ]);
+});
+
+test('resolveActiveAyahFromTime handles Basmalah ayah 0, silence gaps, and Sudais without ayah 0', () => {
+  const withBasmalah = [
+    { ayah: 0, start_time: 0, end_time: 4054 },
+    { ayah: 1, start_time: 4745, end_time: 11240 },
+    { ayah: 2, start_time: 11670, end_time: 18025 },
+  ];
+  assert.equal(resolveActiveAyahFromTime(withBasmalah, 1200), 0);
+  assert.equal(resolveActiveAyahFromTime(withBasmalah, 4300), 0); // gap after Basmalah
+  assert.equal(resolveActiveAyahFromTime(withBasmalah, 5000), 1);
+  assert.equal(resolveActiveAyahFromTime(withBasmalah, 11400), 1); // gap between 1 and 2
+  assert.equal(resolveActiveAyahFromTime(withBasmalah, 12000), 2);
+  assert.equal(resolveActiveAyahFromTime(withBasmalah, 25000), 2);
+
+  // Sudais surah 2 omits explicit ayah 0 (starts at ayah 1 at 2537ms)
+  const sudaisTimings = [
+    { ayah: 1, start_time: 2537, end_time: 9398 },
+    { ayah: 2, start_time: 9940, end_time: 15705 },
+  ];
+  assert.equal(resolveActiveAyahFromTime(sudaisTimings, 1000), 0);
+  assert.equal(resolveActiveAyahFromTime(sudaisTimings, 3000), 1);
+  assert.equal(resolveActiveAyahFromTime(sudaisTimings, 9700), 1);
+});
+
+test('resolveSeekTimeForAyah starts ayah 1 at 0s for natural Basmalah playback', () => {
+  const timings = [
+    { ayah: 0, start_time: 0, end_time: 4000 },
+    { ayah: 1, start_time: 4500, end_time: 9000 },
+    { ayah: 2, start_time: 9500, end_time: 15000 },
+  ];
+  assert.equal(resolveSeekTimeForAyah(timings, 1), 0);
+  assert.equal(resolveSeekTimeForAyah(timings, 2), 9.5);
+  assert.equal(resolveSeekTimeForAyah(timings, 99), 0);
+});
+
+test('isPastRangeEnd detects end of custom Wird range', () => {
+  const timings = [
+    { ayah: 1, start_time: 0, end_time: 4000 },
+    { ayah: 2, start_time: 4500, end_time: 9000 },
+    { ayah: 3, start_time: 9500, end_time: 15000 },
+  ];
+  const range = { startSurah: 1, startAyah: 1, endSurah: 2, endAyah: 2 };
+  assert.equal(isPastRangeEnd(timings, 8999, 2, range), false);
+  assert.equal(isPastRangeEnd(timings, 9000, 2, range), true);
+  assert.equal(isPastRangeEnd(timings, 12000, 1, range), false);
+});
+
+test('next and previous ayah targets respect surah and range boundaries', () => {
+  const juz30 = { startSurah: 78, startAyah: 1, endSurah: 114, endAyah: 6 };
+  assert.deepEqual(getNextAyahTarget(78, 40, 40, juz30), { surahId: 79, ayah: 1 });
+  assert.equal(getNextAyahTarget(114, 6, 6, juz30), null);
+  assert.deepEqual(getPrevAyahTarget(79, 1, juz30, () => 40), { surahId: 78, ayah: 40 });
+  assert.deepEqual(getPrevAyahTarget(78, 1, juz30, () => 40), { surahId: 78, ayah: 1 });
+
+  const customWird = { startSurah: 2, startAyah: 5, endSurah: 2, endAyah: 10 };
+  assert.deepEqual(getPrevAyahTarget(2, 5, customWird, () => 286), { surahId: 2, ayah: 5 });
+  assert.equal(getNextAyahTarget(2, 10, 286, customWird), null);
+});
+
+test('formatAudioTime formats seconds accurately', () => {
+  assert.equal(formatAudioTime(0), '0:00');
+  assert.equal(formatAudioTime(-5), '0:00');
+  assert.equal(formatAudioTime(9), '0:09');
+  assert.equal(formatAudioTime(65), '1:05');
+  assert.equal(formatAudioTime(3725), '1:02:05');
+});
+
+test('clampPlaybackRate snaps to supported speed presets', () => {
+  assert.equal(clampPlaybackRate(0.75), 0.75);
+  assert.equal(clampPlaybackRate(1.1), 1);
+  assert.equal(clampPlaybackRate(1.3), 1.25);
+  assert.equal(clampPlaybackRate(2.0), 1.5);
+  assert.equal(clampPlaybackRate(NaN), 1);
+});
+
+test('normalizeRepeatRange orders and clamps ayahs inside surah', () => {
+  assert.deepEqual(normalizeRepeatRange(5, 2, 10), { fromAyah: 2, toAyah: 5 });
+  assert.deepEqual(normalizeRepeatRange(0, 99, 7), { fromAyah: 1, toAyah: 7 });
+});
+
+test('evaluateRepeatBoundary handles infinite and finite ayah/range repeats accurately', () => {
+  const timings = [
+    { ayah: 0, start_time: 0, end_time: 4000 },
+    { ayah: 1, start_time: 4500, end_time: 9000 },
+    { ayah: 2, start_time: 9500, end_time: 15000 },
+    { ayah: 3, start_time: 15500, end_time: 21000 },
+  ];
+
+  // Infinite ayah repeat
+  assert.deepEqual(
+    evaluateRepeatBoundary({
+      mode: 'ayah',
+      timings,
+      currentTimeMs: 8960,
+      activeAyah: 1,
+      repeatRange: null,
+      repeatRemaining: 0,
+      repeatLimit: 0,
+    }),
+    { action: 'seek', seekSeconds: 4.5, nextRemaining: 0, targetAyah: 1 }
+  );
+
+  // Before boundary -> none
+  assert.deepEqual(
+    evaluateRepeatBoundary({
+      mode: 'ayah',
+      timings,
+      currentTimeMs: 8200,
+      activeAyah: 1,
+      repeatRange: null,
+      repeatRemaining: 0,
+      repeatLimit: 0,
+    }),
+    { action: 'none' }
+  );
+
+  // Finite range repeat decrements remaining, stops repeating when remaining === 1
+  assert.deepEqual(
+    evaluateRepeatBoundary({
+      mode: 'range',
+      timings,
+      currentTimeMs: 20980,
+      activeAyah: 3,
+      repeatRange: { fromAyah: 2, toAyah: 3 },
+      repeatRemaining: 3,
+      repeatLimit: 3,
+    }),
+    { action: 'seek', seekSeconds: 9.5, nextRemaining: 2, targetAyah: 2 }
+  );
+
+  assert.deepEqual(
+    evaluateRepeatBoundary({
+      mode: 'range',
+      timings,
+      currentTimeMs: 20980,
+      activeAyah: 3,
+      repeatRange: { fromAyah: 2, toAyah: 3 },
+      repeatRemaining: 1,
+      repeatLimit: 3,
+    }),
+    { action: 'none' }
+  );
+
+  // Ignore Basmalah (ayah 0) in ayah repeat mode
+  assert.deepEqual(
+    evaluateRepeatBoundary({
+      mode: 'ayah',
+      timings,
+      currentTimeMs: 3980,
+      activeAyah: 0,
+      repeatRange: null,
+      repeatRemaining: 0,
+      repeatLimit: 0,
+    }),
+    { action: 'none' }
+  );
+});
+
+test('formatSleepCountdown, buildDownloadedAudioKey, and formatBytesArabic format cleanly', () => {
+  assert.equal(formatSleepCountdown(0), '0:00');
+  assert.equal(formatSleepCountdown(61000), '1:01');
+  assert.equal(formatSleepCountdown(3661000), '1:01:01');
+  assert.equal(buildDownloadedAudioKey('badr_turki', 18), 'badr_turki:18');
+  assert.equal(formatBytesArabic(512), '1 ك.ب');
+  assert.equal(formatBytesArabic(512 * 1024), '512 ك.ب');
+  assert.equal(formatBytesArabic(2.4 * 1024 * 1024), '2.4 م.ب');
+  assert.equal(formatBytesArabic(18.6 * 1024 * 1024), '19 م.ب');
+});
