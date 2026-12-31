@@ -4,11 +4,13 @@ import { useAudioStore } from '../store/useAudioStore';
 import { WirdProgress, WirdSettings } from '../types/wird';
 import { TOTAL_VERSES } from './wirdUtils';
 import {
+  AudioQuality,
   DEFAULT_RECITER_ID,
   PlaybackRate,
   RECITERS,
   ReciterId,
   clampPlaybackRate,
+  normalizeAudioQuality,
 } from './quranAudioUtils';
 
 export const BACKUP_FILENAME = 'quran-guide-backup.json';
@@ -38,6 +40,7 @@ export interface BackupAudioPreferences {
   reciterId: ReciterId;
   followRecitation: boolean;
   playbackRate: PlaybackRate;
+  audioQuality?: AudioQuality;
 }
 
 export interface BackupWirdState {
@@ -252,7 +255,14 @@ function sanitizeAudioPreferences(raw: unknown): BackupAudioPreferences | undefi
     typeof raw.playbackRate === 'number' && Number.isFinite(raw.playbackRate)
       ? clampPlaybackRate(raw.playbackRate)
       : 1;
-  return { reciterId, followRecitation, playbackRate };
+  const audioQuality =
+    raw.audioQuality !== undefined ? normalizeAudioQuality(raw.audioQuality) : undefined;
+  return {
+    reciterId,
+    followRecitation,
+    playbackRate,
+    ...(audioQuality !== undefined ? { audioQuality } : {}),
+  };
 }
 
 export function parseAndValidateBackup(rawJson: string): AppBackupPayload {
@@ -468,6 +478,7 @@ export function collectLiveBackup(): AppBackupPayload {
         reciterId: audioState.reciterId,
         followRecitation: audioState.followRecitation,
         playbackRate: audioState.playbackRate,
+        audioQuality: audioState.audioQuality,
       },
     },
   });
@@ -481,6 +492,9 @@ export function applyLiveBackup(payload: AppBackupPayload): void {
     audioStore.setReciterId(payload.extraStorage.audioPreferences.reciterId);
     audioStore.setFollowRecitation(payload.extraStorage.audioPreferences.followRecitation);
     audioStore.setPlaybackRate(payload.extraStorage.audioPreferences.playbackRate);
+    if (payload.extraStorage.audioPreferences.audioQuality !== undefined) {
+      audioStore.setAudioQuality(payload.extraStorage.audioPreferences.audioQuality);
+    }
   }
   if (typeof window !== 'undefined') {
     applyExtraStorage(payload.extraStorage, window.localStorage);

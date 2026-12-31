@@ -257,6 +257,7 @@ test('backup preserves keepScreenAwake and audioPreferences and sanitizes invali
         reciterId: 'husary',
         followRecitation: false,
         playbackRate: 1.25,
+        audioQuality: 'standard',
       },
     },
   });
@@ -267,6 +268,7 @@ test('backup preserves keepScreenAwake and audioPreferences and sanitizes invali
     reciterId: 'husary',
     followRecitation: false,
     playbackRate: 1.25,
+    audioQuality: 'standard',
   });
 
   const dirty = JSON.parse(JSON.stringify(payload));
@@ -274,10 +276,12 @@ test('backup preserves keepScreenAwake and audioPreferences and sanitizes invali
     reciterId: 'unknown_reciter',
     followRecitation: 'yes',
     playbackRate: 99,
+    audioQuality: 'flac',
   };
   const sanitized = parseAndValidateBackup(JSON.stringify(dirty));
   assert.equal(sanitized.extraStorage.audioPreferences?.reciterId, 'minshawi');
   assert.equal(sanitized.extraStorage.audioPreferences?.followRecitation, true);
   assert.equal(sanitized.extraStorage.audioPreferences?.playbackRate, 1.5);
+  assert.equal(sanitized.extraStorage.audioPreferences?.audioQuality, 'data_saver');
 });
 

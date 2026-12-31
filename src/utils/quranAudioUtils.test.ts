@@ -4,6 +4,7 @@ import {
   RECITERS,
   buildAyatTimingUrl,
   buildDownloadedAudioKey,
+  buildLegacyAyatTimingUrlV3,
   buildSurahAudioUrl,
   clampPlaybackRate,
   evaluateRepeatBoundary,
@@ -15,25 +16,31 @@ import {
   getPrevAyahTarget,
   getReciterById,
   isPastRangeEnd,
+  normalizeAudioQuality,
   normalizeRepeatRange,
   parseAyatTimings,
   resolveActiveAyahFromTime,
+  resolveEffectiveAudioFormat,
   resolveSeekTimeForAyah,
 } from './quranAudioUtils';
 
-test('RECITERS contains all 4 requested reciters with unique IDs and readIds', () => {
-  assert.equal(RECITERS.length, 4);
+test('RECITERS contains all 6 curated reciters with unique IDs, readIds, and v4Codes', () => {
+  assert.equal(RECITERS.length, 6);
   const ids = new Set(RECITERS.map((r) => r.id));
   const readIds = new Set(RECITERS.map((r) => r.readId));
-  assert.equal(ids.size, 4);
-  assert.equal(readIds.size, 4);
+  const v4Codes = new Set(RECITERS.map((r) => r.v4Code));
+  assert.equal(ids.size, 6);
+  assert.equal(readIds.size, 6);
+  assert.equal(v4Codes.size, 6);
   assert.ok(RECITERS.some((r) => r.name.includes('المنشاوي')));
   assert.ok(RECITERS.some((r) => r.name.includes('الحصري')));
   assert.ok(RECITERS.some((r) => r.name.includes('السديس')));
+  assert.ok(RECITERS.some((r) => r.name.includes('ماهر المعيقلي')));
+  assert.ok(RECITERS.some((r) => r.name.includes('مشاري العفاسي')));
   assert.ok(RECITERS.some((r) => r.name.includes('بدر التركي')));
 });
 
-test('formatSurahNumber and URL builders produce valid mp3quran CDN URLs', () => {
+test('formatSurahNumber and URL builders produce valid CDN, API v4, and legacy v3 URLs', () => {
   assert.equal(formatSurahNumber(1), '001');
   assert.equal(formatSurahNumber(9), '009');
   assert.equal(formatSurahNumber(114), '114');
@@ -44,9 +51,39 @@ test('formatSurahNumber and URL builders produce valid mp3quran CDN URLs', () =>
     'https://cdn.mp3quran.net/audio/badr-turki/r1/002.mp3'
   );
   assert.equal(
+    buildSurahAudioUrl(badr, 2, 'opus'),
+    'https://cdn.mp3quran.net/audio/badr-turki/r1/002.opus'
+  );
+  assert.equal(
     buildAyatTimingUrl(badr, 2),
+    'https://api.mp3quran.net/v4/recitations/badr-turki/r1/surahs/2/ayah-timings'
+  );
+  assert.equal(
+    buildLegacyAyatTimingUrlV3(badr, 2),
     'https://www.mp3quran.net/api/v3/ayat_timing?surah=2&read=254'
   );
+
+  const maher = getReciterById('maher_muaiqly');
+  assert.equal(
+    buildSurahAudioUrl(maher, 18, 'opus'),
+    'https://cdn.mp3quran.net/audio/maher-muaiqly/r1/018.opus'
+  );
+  const alafasy = getReciterById('alafasy');
+  assert.equal(
+    buildAyatTimingUrl(alafasy, 36),
+    'https://api.mp3quran.net/v4/recitations/mishary-alafasy/r1/surahs/36/ayah-timings'
+  );
+});
+
+test('normalizeAudioQuality and resolveEffectiveAudioFormat handle Opus fallback cleanly', () => {
+  assert.equal(normalizeAudioQuality('standard'), 'standard');
+  assert.equal(normalizeAudioQuality('data_saver'), 'data_saver');
+  assert.equal(normalizeAudioQuality('invalid'), 'data_saver');
+
+  assert.equal(resolveEffectiveAudioFormat('data_saver', true), 'opus');
+  assert.equal(resolveEffectiveAudioFormat('data_saver', false), 'mp3');
+  assert.equal(resolveEffectiveAudioFormat('standard', true), 'mp3');
+  assert.equal(resolveEffectiveAudioFormat('standard', false), 'mp3');
 });
 
 test('getReciterById falls back to default reciter for unknown ID', () => {
@@ -54,17 +91,36 @@ test('getReciterById falls back to default reciter for unknown ID', () => {
   assert.equal(getReciterById(null).id, 'minshawi');
 });
 
-test('parseAyatTimings filters malformed entries and sorts by start_time', () => {
-  const parsed = parseAyatTimings([
+test('parseAyatTimings parses v3 arrays, v4 nested tuples, and merges split consecutive ayahs', () => {
+  const parsedV3 = parseAyatTimings([
     { ayah: 2, start_time: 5000, end_time: 9000 },
     { ayah: -1, start_time: 0, end_time: 1000 },
     { ayah: 1, start_time: 1000, end_time: 4500 },
     { ayah: 3, start_time: 10000, end_time: 8000 }, // invalid end < start
     null,
   ]);
-  assert.deepEqual(parsed, [
+  assert.deepEqual(parsedV3, [
     { ayah: 1, start_time: 1000, end_time: 4500 },
     { ayah: 2, start_time: 5000, end_time: 9000 },
+  ]);
+
+  // API v4 format including split ayah (as in Maher Al-Muaiqly Surah 2 ayah 70)
+  const parsedV4 = parseAyatTimings({
+    data: {
+      surah: 2,
+      complete: true,
+      ayahs: [
+        [0, 1148, 4310],
+        [70, 1128490, 1141466],
+        [70, 1143946, 1148386],
+        [71, 1149000, 1155000],
+      ],
+    },
+  });
+  assert.deepEqual(parsedV4, [
+    { ayah: 0, start_time: 1148, end_time: 4310 },
+    { ayah: 70, start_time: 1128490, end_time: 1148386 },
+    { ayah: 71, start_time: 1149000, end_time: 1155000 },
   ]);
 });
 

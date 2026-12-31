@@ -1,6 +1,8 @@
 import surahsData from '../data/surahs.json';
 import { useAudioStore } from '../store/useAudioStore';
 import {
+  AudioFormat,
+  AudioQuality,
   AyahTiming,
   PlaybackRange,
   PlaybackRate,
@@ -9,8 +11,10 @@ import {
   RepeatRange,
   buildAyatTimingUrl,
   buildDownloadedAudioKey,
+  buildLegacyAyatTimingUrlV3,
   buildSurahAudioUrl,
   clampPlaybackRate,
+  detectOpusSupport,
   evaluateRepeatBoundary,
   getNextAyahTarget,
   getNextSurahInRange,
@@ -20,6 +24,7 @@ import {
   normalizeRepeatRange,
   parseAyatTimings,
   resolveActiveAyahFromTime,
+  resolveEffectiveAudioFormat,
   resolveSeekTimeForAyah,
 } from '../utils/quranAudioUtils';
 import {
@@ -50,20 +55,33 @@ function getSurahVerseCount(surahId: number): number {
 const timingCache = new Map<string, AyahTiming[]>();
 const timingRequests = new Map<string, Promise<AyahTiming[]>>();
 
+async function fetchTimingsJson(url: string, timeoutMs = 8000): Promise<AyahTiming[]> {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) return [];
+    const data = await response.json();
+    return parseAyatTimings(data);
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+
 async function fetchAyatTimings(
-  readId: number,
   reciterId: ReciterId,
   surahId: number
 ): Promise<AyahTiming[]> {
-  const cacheKey = `${readId}:${surahId}`;
+  const reciter = getReciterById(reciterId);
+  const cacheKey = `${reciter.v4Code}:${surahId}`;
   const cached = timingCache.get(cacheKey);
   if (cached) return cached;
 
   const inflight = timingRequests.get(cacheKey);
   if (inflight) return inflight;
 
-  const reciter = getReciterById(reciterId);
-  const url = buildAyatTimingUrl(reciter, surahId);
+  const v4Url = buildAyatTimingUrl(reciter, surahId);
+  const v3Url = buildLegacyAyatTimingUrlV3(reciter, surahId);
 
   const promise = (async () => {
     try {
@@ -78,13 +96,23 @@ async function fetchAyatTimings(
         return [];
       }
 
-      const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), 8000);
-      const response = await fetch(url, { signal: controller.signal });
-      window.clearTimeout(timeoutId);
-      if (!response.ok) return [];
-      const data = await response.json();
-      const parsed = parseAyatTimings(data);
+      // Primary: MP3Quran API v4 ayah timings
+      let parsed: AyahTiming[] = [];
+      try {
+        parsed = await fetchTimingsJson(v4Url, 8000);
+      } catch {
+        parsed = [];
+      }
+
+      // Graceful fallback: legacy MP3Quran API v3 timings
+      if (parsed.length === 0) {
+        try {
+          parsed = await fetchTimingsJson(v3Url, 8000);
+        } catch {
+          parsed = [];
+        }
+      }
+
       if (parsed.length > 0) {
         timingCache.set(cacheKey, parsed);
       }
@@ -115,6 +143,8 @@ class QuranAudioController {
   private downloadAbortController: AbortController | null = null;
   private downloadsReconciled = false;
   private shouldShowLoadingOnLoad = true;
+  private activeFormat: AudioFormat = 'mp3';
+  private fallbackAttemptedForToken: number | null = null;
 
   private revokeActiveBlobUrl() {
     if (this.activeBlobUrl) {
@@ -282,10 +312,10 @@ class QuranAudioController {
         const nextSurah = getNextSurahInRange(state.currentSurahId, state.playbackRange);
         if (nextSurah !== null) {
           const reciter = getReciterById(state.reciterId);
-          const preloadKey = `${reciter.readId}:${nextSurah}`;
+          const preloadKey = `${reciter.v4Code}:${nextSurah}`;
           if (this.preloadedTimingKey !== preloadKey) {
             this.preloadedTimingKey = preloadKey;
-            void fetchAyatTimings(reciter.readId, reciter.id, nextSurah);
+            void fetchAyatTimings(reciter.id, nextSurah);
           }
         }
       }
@@ -334,6 +364,44 @@ class QuranAudioController {
     audio.addEventListener('error', () => {
       const state = useAudioStore.getState();
       if (!state.isOpen || !audio.getAttribute('src')) return;
+
+      // Silent one-time fallback from remote Opus to MP3 if a browser fails to decode Opus
+      const canFallbackToMp3 =
+        !state.isPlayingFromOfflineCache &&
+        this.activeFormat === 'opus' &&
+        state.currentSurahId !== null &&
+        this.fallbackAttemptedForToken !== this.activeLoadToken &&
+        (typeof navigator === 'undefined' || navigator.onLine);
+
+      if (canFallbackToMp3 && state.currentSurahId !== null) {
+        this.fallbackAttemptedForToken = this.activeLoadToken;
+        const reciter = getReciterById(state.reciterId);
+        const mp3Url = buildSurahAudioUrl(reciter, state.currentSurahId, 'mp3');
+        const resumeAt = Number.isFinite(audio.currentTime) ? audio.currentTime : state.currentTime;
+        const shouldResume = state.isPlaying || this.shouldShowLoadingOnLoad;
+        this.activeFormat = 'mp3';
+        this.activeSourceKey = `${buildDownloadedAudioKey(state.reciterId, state.currentSurahId)}:mp3`;
+        audio.src = mp3Url;
+        audio.playbackRate = state.playbackRate;
+        audio.load();
+        if (resumeAt > 0) {
+          const restore = () => {
+            try {
+              audio.currentTime = resumeAt;
+            } catch {
+              // Ignore seek errors
+            }
+          };
+          audio.addEventListener('loadedmetadata', restore, { once: true });
+        }
+        if (shouldResume) {
+          void audio.play().catch(() => {
+            useAudioStore.getState().patchPlayback({ isPlaying: false, isLoading: false });
+          });
+        }
+        return;
+      }
+
       const offline = typeof navigator !== 'undefined' && !navigator.onLine;
       state.patchPlayback({
         isPlaying: false,
@@ -430,8 +498,10 @@ class QuranAudioController {
     const startAyah = Math.max(1, options.startAyah ?? 1);
     const range = options.range !== undefined ? options.range : store.playbackRange;
     const autoPlay = options.autoPlay ?? true;
-    const remoteUrl = buildSurahAudioUrl(reciter, surahId);
-    const sourceKey = buildDownloadedAudioKey(reciterId, surahId);
+    const preferredFormat = resolveEffectiveAudioFormat(store.audioQuality, detectOpusSupport());
+    const remoteUrl = buildSurahAudioUrl(reciter, surahId, preferredFormat);
+    const baseKey = buildDownloadedAudioKey(reciterId, surahId);
+    const sourceKey = `${baseKey}:${preferredFormat}`;
 
     this.lastRangeStopKey = null;
     this.lastTrackedAyah = startAyah === 1 ? 0 : startAyah;
@@ -442,7 +512,10 @@ class QuranAudioController {
       store.patchPlayback({ repeatMode: 'none', repeatRange: null, repeatRemaining: 0 });
     }
 
-    const isSameSource = this.activeSourceKey === sourceKey && Boolean(audio.getAttribute('src'));
+    const isSameSource =
+      (this.activeSourceKey === sourceKey ||
+        (store.isPlayingFromOfflineCache && this.activeSourceKey?.startsWith(`${baseKey}:`))) &&
+      Boolean(audio.getAttribute('src'));
 
     store.patchPlayback({
       isOpen: true,
@@ -475,14 +548,14 @@ class QuranAudioController {
     }
 
     // Check dedicated offline audio Cache API first
-    const cachedBlobUrl = await getCachedSurahBlobUrl(reciterId, surahId);
+    const cachedAudio = await getCachedSurahBlobUrl(reciterId, surahId);
     if (this.activeLoadToken !== token) {
-      if (cachedBlobUrl) URL.revokeObjectURL(cachedBlobUrl);
+      if (cachedAudio) URL.revokeObjectURL(cachedAudio.url);
       return;
     }
 
     const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
-    if (!cachedBlobUrl && isOffline) {
+    if (!cachedAudio && isOffline) {
       store.patchPlayback({
         isOpen: true,
         isPlaying: false,
@@ -501,17 +574,20 @@ class QuranAudioController {
     }
 
     this.revokeActiveBlobUrl();
-    const resolvedSrc = cachedBlobUrl ?? remoteUrl;
-    if (cachedBlobUrl) {
-      this.activeBlobUrl = cachedBlobUrl;
+    const resolvedSrc = cachedAudio?.url ?? remoteUrl;
+    const resolvedFormat: AudioFormat = cachedAudio?.format ?? preferredFormat;
+    if (cachedAudio) {
+      this.activeBlobUrl = cachedAudio.url;
     }
-    this.activeSourceKey = sourceKey;
+    this.activeFormat = resolvedFormat;
+    this.activeSourceKey = `${baseKey}:${resolvedFormat}`;
+    this.fallbackAttemptedForToken = null;
 
     this.shouldShowLoadingOnLoad = autoPlay;
 
     store.patchPlayback({
       isLoading: autoPlay,
-      isPlayingFromOfflineCache: Boolean(cachedBlobUrl),
+      isPlayingFromOfflineCache: Boolean(cachedAudio),
       currentAyah: startAyah,
       currentTime: 0,
       duration: 0,
@@ -533,7 +609,7 @@ class QuranAudioController {
       });
     }
 
-    const timings = await fetchAyatTimings(reciter.readId, reciter.id, surahId);
+    const timings = await fetchAyatTimings(reciter.id, surahId);
     if (this.activeLoadToken !== token) return;
 
     useAudioStore.getState().patchPlayback({
@@ -754,6 +830,22 @@ class QuranAudioController {
     this.updateMediaPositionState();
   }
 
+  // ---------- API v4: Audio Quality (Opus Data Saver / Standard MP3) ----------
+  async setAudioQuality(quality: AudioQuality): Promise<void> {
+    const state = useAudioStore.getState();
+    const prevQuality = state.audioQuality;
+    state.setAudioQuality(quality);
+
+    if (prevQuality === quality) return;
+    if (state.isOpen && state.currentSurahId !== null && !state.isPlayingFromOfflineCache) {
+      await this.playSurah(state.currentSurahId, {
+        startAyah: Math.max(1, state.currentAyah ?? 1),
+        range: state.playbackRange,
+        autoPlay: state.isPlaying,
+      });
+    }
+  }
+
   // ---------- Phase 2: Repeat for Memorization ----------
   setRepeatConfig(config: {
     mode: RepeatMode;
@@ -856,7 +948,9 @@ class QuranAudioController {
     });
 
     try {
+      const preferredFormat = resolveEffectiveAudioFormat(state.audioQuality, detectOpusSupport());
       const record = await downloadSurahForOffline(reciterId, surahId, {
+        format: preferredFormat,
         signal: abortController.signal,
         onProgress: (percent) => {
           if (this.downloadAbortController === abortController) {
@@ -867,12 +961,13 @@ class QuranAudioController {
 
       const latest = useAudioStore.getState();
       const nextMap = { ...latest.downloadedMap, [record.key]: record };
+      const isActiveSurah = Boolean(this.activeSourceKey?.startsWith(`${record.key}:`));
       latest.patchPlayback({
         downloadedMap: nextMap,
         downloadingKey: null,
         downloadProgress: 0,
         downloadError: null,
-        ...(this.activeSourceKey === record.key ? { isPlayingFromOfflineCache: true } : {}),
+        ...(isActiveSurah ? { isPlayingFromOfflineCache: true } : {}),
       });
     } catch (error) {
       if (abortController.signal.aborted) {
@@ -911,9 +1006,10 @@ class QuranAudioController {
   async deleteDownloadedSurah(reciterId: ReciterId, surahId: number): Promise<void> {
     const updated = await removeDownloadedSurah(reciterId, surahId);
     const key = buildDownloadedAudioKey(reciterId, surahId);
+    const isActiveSurah = Boolean(this.activeSourceKey?.startsWith(`${key}:`));
     useAudioStore.getState().patchPlayback({
       downloadedMap: updated,
-      ...(this.activeSourceKey === key ? { isPlayingFromOfflineCache: false } : {}),
+      ...(isActiveSurah ? { isPlayingFromOfflineCache: false } : {}),
     });
   }
 

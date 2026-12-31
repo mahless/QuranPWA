@@ -1,7 +1,9 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import {
+  AudioQuality,
   AyahTiming,
+  DEFAULT_AUDIO_QUALITY,
   DEFAULT_RECITER_ID,
   PlaybackRange,
   PlaybackRate,
@@ -10,6 +12,7 @@ import {
   RepeatRange,
   SleepTimerMode,
   clampPlaybackRate,
+  normalizeAudioQuality,
 } from '../utils/quranAudioUtils';
 import {
   DownloadedSurahRecord,
@@ -21,6 +24,7 @@ interface AudioState {
   reciterId: ReciterId;
   followRecitation: boolean;
   playbackRate: PlaybackRate;
+  audioQuality: AudioQuality;
 
   // Ephemeral playback state
   isOpen: boolean;
@@ -61,6 +65,7 @@ interface AudioState {
   setReciterId: (id: ReciterId) => void;
   setFollowRecitation: (enabled: boolean) => void;
   setPlaybackRate: (rate: PlaybackRate) => void;
+  setAudioQuality: (quality: AudioQuality) => void;
   setReciterModalOpen: (open: boolean) => void;
   setOptionsModalOpen: (open: boolean) => void;
   setPlayerCollapsed: (collapsed: boolean) => void;
@@ -71,6 +76,7 @@ interface AudioState {
         | 'setReciterId'
         | 'setFollowRecitation'
         | 'setPlaybackRate'
+        | 'setAudioQuality'
         | 'setReciterModalOpen'
         | 'setOptionsModalOpen'
         | 'setPlayerCollapsed'
@@ -88,6 +94,7 @@ export const useAudioStore = create<AudioState>()(
       reciterId: DEFAULT_RECITER_ID,
       followRecitation: true,
       playbackRate: 1,
+      audioQuality: DEFAULT_AUDIO_QUALITY,
 
       isOpen: false,
       isPlaying: false,
@@ -122,6 +129,7 @@ export const useAudioStore = create<AudioState>()(
       setReciterId: (reciterId) => set({ reciterId }),
       setFollowRecitation: (followRecitation) => set({ followRecitation }),
       setPlaybackRate: (rate) => set({ playbackRate: clampPlaybackRate(rate) }),
+      setAudioQuality: (quality) => set({ audioQuality: normalizeAudioQuality(quality) }),
       setReciterModalOpen: (isReciterModalOpen) => set({ isReciterModalOpen }),
       setOptionsModalOpen: (isOptionsModalOpen) => set({ isOptionsModalOpen }),
       setPlayerCollapsed: (isPlayerCollapsed) => set({ isPlayerCollapsed }),
@@ -158,6 +166,7 @@ export const useAudioStore = create<AudioState>()(
         reciterId: state.reciterId,
         followRecitation: state.followRecitation,
         playbackRate: state.playbackRate,
+        audioQuality: state.audioQuality,
       }),
     }
   )

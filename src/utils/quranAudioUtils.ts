@@ -1,4 +1,13 @@
-export type ReciterId = 'minshawi' | 'husary' | 'sudais' | 'badr_turki';
+export type ReciterId =
+  | 'minshawi'
+  | 'husary'
+  | 'sudais'
+  | 'badr_turki'
+  | 'maher_muaiqly'
+  | 'alafasy';
+
+export type AudioQuality = 'data_saver' | 'standard';
+export type AudioFormat = 'opus' | 'mp3';
 
 export interface Reciter {
   id: ReciterId;
@@ -7,6 +16,7 @@ export interface Reciter {
   rewaya: string;
   style: string;
   readId: number;
+  v4Code: string;
   serverBaseUrl: string;
 }
 
@@ -32,8 +42,8 @@ export interface AyahTarget {
 export const TOTAL_SURAHS = 114;
 
 /**
- * Verified full 114-surah Hafs 'an 'Asim (Murattal) reciters hosted on cdn.mp3quran.net
- * with millisecond ayah timing data via mp3quran.net/api/v3/ayat_timing.
+ * Curated full 114-surah Hafs 'an 'Asim (Murattal) reciters hosted on cdn.mp3quran.net
+ * with MP3Quran API v4 ayah timings (and legacy v3 fallback) plus Opus & MP3 streams.
  */
 export const RECITERS: readonly Reciter[] = [
   {
@@ -43,6 +53,7 @@ export const RECITERS: readonly Reciter[] = [
     rewaya: 'حفص عن عاصم',
     style: 'مرتل',
     readId: 112,
+    v4Code: 'muhammad-minshawi/r1',
     serverBaseUrl: 'https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/',
   },
   {
@@ -52,6 +63,7 @@ export const RECITERS: readonly Reciter[] = [
     rewaya: 'حفص عن عاصم',
     style: 'مرتل',
     readId: 118,
+    v4Code: 'mahmoud-husary/r1',
     serverBaseUrl: 'https://cdn.mp3quran.net/audio/mahmoud-husary/r1/',
   },
   {
@@ -61,7 +73,28 @@ export const RECITERS: readonly Reciter[] = [
     rewaya: 'حفص عن عاصم',
     style: 'مرتل',
     readId: 54,
+    v4Code: 'abdulrahman-sudais/r1',
     serverBaseUrl: 'https://cdn.mp3quran.net/audio/abdulrahman-sudais/r1/',
+  },
+  {
+    id: 'maher_muaiqly',
+    name: 'ماهر المعيقلي',
+    shortName: 'المعيقلي',
+    rewaya: 'حفص عن عاصم',
+    style: 'مرتل',
+    readId: 102,
+    v4Code: 'maher-muaiqly/r1',
+    serverBaseUrl: 'https://cdn.mp3quran.net/audio/maher-muaiqly/r1/',
+  },
+  {
+    id: 'alafasy',
+    name: 'مشاري العفاسي',
+    shortName: 'العفاسي',
+    rewaya: 'حفص عن عاصم',
+    style: 'مرتل',
+    readId: 123,
+    v4Code: 'mishary-alafasy/r1',
+    serverBaseUrl: 'https://cdn.mp3quran.net/audio/mishary-alafasy/r1/',
   },
   {
     id: 'badr_turki',
@@ -70,11 +103,69 @@ export const RECITERS: readonly Reciter[] = [
     rewaya: 'حفص عن عاصم',
     style: 'مرتل',
     readId: 254,
+    v4Code: 'badr-turki/r1',
     serverBaseUrl: 'https://cdn.mp3quran.net/audio/badr-turki/r1/',
   },
 ] as const;
 
 export const DEFAULT_RECITER_ID: ReciterId = 'minshawi';
+export const DEFAULT_AUDIO_QUALITY: AudioQuality = 'data_saver';
+
+export const AUDIO_QUALITY_OPTIONS: readonly {
+  id: AudioQuality;
+  label: string;
+  subtitle: string;
+  formatLabel: string;
+}[] = [
+  {
+    id: 'data_saver',
+    label: 'موفّرة للبيانات',
+    subtitle: 'حجم أصغر حتى 70%',
+    formatLabel: 'Opus',
+  },
+  {
+    id: 'standard',
+    label: 'جودة قياسية',
+    subtitle: 'توافق شامل لكل الأجهزة',
+    formatLabel: 'MP3',
+  },
+] as const;
+
+export function normalizeAudioQuality(value: unknown): AudioQuality {
+  return value === 'standard' ? 'standard' : 'data_saver';
+}
+
+let cachedOpusSupport: boolean | null = null;
+
+export function detectOpusSupport(): boolean {
+  if (cachedOpusSupport !== null) return cachedOpusSupport;
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+    return false;
+  }
+  try {
+    const audio = document.createElement('audio');
+    if (typeof audio.canPlayType !== 'function') {
+      cachedOpusSupport = false;
+      return false;
+    }
+    const support = audio.canPlayType('audio/ogg; codecs="opus"');
+    cachedOpusSupport = support === 'probably' || support === 'maybe';
+    return cachedOpusSupport;
+  } catch {
+    cachedOpusSupport = false;
+    return false;
+  }
+}
+
+export function resolveEffectiveAudioFormat(
+  quality: AudioQuality,
+  opusSupported: boolean
+): AudioFormat {
+  if (quality === 'data_saver' && opusSupported) {
+    return 'opus';
+  }
+  return 'mp3';
+}
 
 export function getReciterById(id: string | null | undefined): Reciter {
   const found = RECITERS.find((r) => r.id === id);
@@ -86,27 +177,66 @@ export function formatSurahNumber(surahId: number): string {
   return String(safe).padStart(3, '0');
 }
 
-export function buildSurahAudioUrl(reciter: Reciter, surahId: number): string {
+export function buildSurahAudioUrl(
+  reciter: Reciter,
+  surahId: number,
+  format: AudioFormat = 'mp3'
+): string {
   const base = reciter.serverBaseUrl.endsWith('/')
     ? reciter.serverBaseUrl
     : `${reciter.serverBaseUrl}/`;
-  return `${base}${formatSurahNumber(surahId)}.mp3`;
+  return `${base}${formatSurahNumber(surahId)}.${format}`;
 }
 
 export function buildAyatTimingUrl(reciter: Reciter, surahId: number): string {
   const safe = Math.max(1, Math.min(TOTAL_SURAHS, Math.floor(surahId)));
+  return `https://api.mp3quran.net/v4/recitations/${reciter.v4Code}/surahs/${safe}/ayah-timings`;
+}
+
+export function buildLegacyAyatTimingUrlV3(reciter: Reciter, surahId: number): string {
+  const safe = Math.max(1, Math.min(TOTAL_SURAHS, Math.floor(surahId)));
   return `https://www.mp3quran.net/api/v3/ayat_timing?surah=${safe}&read=${reciter.readId}`;
 }
 
+/**
+ * Parses both MP3Quran API v4 ayah timings (`{ data: { ayahs: [[ayah, startMs, endMs], ...] } }`)
+ * and legacy API v3 arrays (`[{ ayah, start_time, end_time }, ...]`).
+ * Consecutive segments with the same ayah number (e.g. a verse split across a breath/pause)
+ * are merged into a single contiguous range so seeking and repeat loops never cut off early.
+ */
 export function parseAyatTimings(raw: unknown): AyahTiming[] {
-  if (!Array.isArray(raw)) return [];
+  let rows: unknown[] | null = null;
+  if (Array.isArray(raw)) {
+    rows = raw;
+  } else if (raw && typeof raw === 'object') {
+    const data = (raw as Record<string, unknown>).data;
+    if (data && typeof data === 'object' && Array.isArray((data as Record<string, unknown>).ayahs)) {
+      rows = (data as Record<string, unknown>).ayahs as unknown[];
+    } else if (Array.isArray((raw as Record<string, unknown>).ayahs)) {
+      rows = (raw as Record<string, unknown>).ayahs as unknown[];
+    }
+  }
+  if (!rows) return [];
+
   const parsed: AyahTiming[] = [];
-  for (const item of raw) {
-    if (!item || typeof item !== 'object') continue;
-    const record = item as Record<string, unknown>;
-    const ayah = Number(record.ayah);
-    const startTime = Number(record.start_time);
-    const endTime = Number(record.end_time);
+  for (const item of rows) {
+    let ayah: number;
+    let startTime: number;
+    let endTime: number;
+
+    if (Array.isArray(item) && item.length >= 3) {
+      ayah = Number(item[0]);
+      startTime = Number(item[1]);
+      endTime = Number(item[2]);
+    } else if (item && typeof item === 'object') {
+      const record = item as Record<string, unknown>;
+      ayah = Number(record.ayah);
+      startTime = Number(record.start_time);
+      endTime = Number(record.end_time);
+    } else {
+      continue;
+    }
+
     if (
       !Number.isFinite(ayah) ||
       ayah < 0 ||
@@ -123,8 +253,19 @@ export function parseAyatTimings(raw: unknown): AyahTiming[] {
       end_time: endTime,
     });
   }
+
   parsed.sort((a, b) => a.start_time - b.start_time || a.ayah - b.ayah);
-  return parsed;
+
+  const merged: AyahTiming[] = [];
+  for (const entry of parsed) {
+    const prev = merged[merged.length - 1];
+    if (prev && prev.ayah === entry.ayah) {
+      prev.end_time = Math.max(prev.end_time, entry.end_time);
+    } else {
+      merged.push({ ...entry });
+    }
+  }
+  return merged;
 }
 
 /**

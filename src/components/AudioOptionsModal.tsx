@@ -10,6 +10,7 @@ import {
   Repeat,
   SlidersHorizontal,
   Trash2,
+  Wifi,
   X,
 } from 'lucide-react';
 import surahsData from '../data/surahs.json';
@@ -18,12 +19,14 @@ import { useScrollLock } from '../hooks/useScrollLock';
 import { useAudioStore } from '../store/useAudioStore';
 import { quranAudioController } from '../services/quranAudioController';
 import {
+  AUDIO_QUALITY_OPTIONS,
   PLAYBACK_RATES,
   REPEAT_COUNT_OPTIONS,
   ReciterId,
   RepeatMode,
   SLEEP_TIMER_PRESETS,
   buildDownloadedAudioKey,
+  detectOpusSupport,
   formatBytesArabic,
   formatSleepCountdown,
   getReciterById,
@@ -60,6 +63,7 @@ export default function AudioOptionsModal() {
   const isOpen = useAudioStore((state) => state.isOptionsModalOpen);
   const reciterId = useAudioStore((state) => state.reciterId);
   const playbackRate = useAudioStore((state) => state.playbackRate);
+  const audioQuality = useAudioStore((state) => state.audioQuality);
   const currentSurahId = useAudioStore((state) => state.currentSurahId);
   const currentAyah = useAudioStore((state) => state.currentAyah);
   const repeatMode = useAudioStore((state) => state.repeatMode);
@@ -111,6 +115,7 @@ export default function AudioOptionsModal() {
 
   const surah = useMemo(() => getSurahMeta(currentSurahId), [currentSurahId]);
   const reciter = useMemo(() => getReciterById(reciterId), [reciterId]);
+  const opusSupported = useMemo(() => detectOpusSupport(), []);
   const maxAyah = surah?.versesCount ?? 1;
 
   const currentDownloadKey = currentSurahId ? buildDownloadedAudioKey(reciterId, currentSurahId) : null;
@@ -133,17 +138,21 @@ export default function AudioOptionsModal() {
   const effectiveTo = repeatRange?.toAyah ?? Math.min(maxAyah, effectiveFrom + 2);
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <>
+    <>
+      <AnimatePresence>
+        {isOpen && (
           <motion.div
+            key="audio-options-backdrop"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 bg-emerald-950/60 z-[120] backdrop-blur-sm"
             onClick={close}
           />
+        )}
+        {isOpen && (
           <motion.div
+            key="audio-options-dialog"
             role="dialog"
             aria-modal="true"
             aria-label="خيارات التلاوة"
@@ -209,6 +218,62 @@ export default function AudioOptionsModal() {
                     );
                   })}
                 </div>
+              </section>
+
+              <div className="h-px bg-slate-100 dark:bg-slate-800" />
+
+              {/* 1b. Audio Quality (API v4 Opus Data Saver / Standard MP3) */}
+              <section className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-slate-800 dark:text-slate-200">
+                    <Wifi size={16} className="text-primary dark:text-emerald-400" />
+                    <h3 className="text-sm font-black">جودة الصوت وتوفير البيانات</h3>
+                  </div>
+                  <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500">
+                    {audioQuality === 'data_saver' && opusSupported ? 'Opus' : 'MP3'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {AUDIO_QUALITY_OPTIONS.map((option) => {
+                    const active = audioQuality === option.id;
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() => void quranAudioController.setAudioQuality(option.id)}
+                        aria-pressed={active}
+                        className={`p-2.5 rounded-xl text-right border transition-all active:scale-[0.98] ${
+                          active
+                            ? 'bg-primary dark:bg-emerald-500 text-white border-transparent shadow-sm'
+                            : 'bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border-slate-200/70 dark:border-slate-700/60'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-black">{option.label}</span>
+                          <span
+                            className={`text-[10px] font-bold ${
+                              active ? 'text-white/85' : 'text-slate-400 dark:text-slate-500'
+                            }`}
+                          >
+                            {option.formatLabel}
+                          </span>
+                        </div>
+                        <p
+                          className={`text-[10px] mt-0.5 leading-snug ${
+                            active ? 'text-white/85' : 'text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          {option.subtitle}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+                {audioQuality === 'data_saver' && !opusSupported && (
+                  <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                    هذا المتصفح لا يدعم صيغة Opus؛ سيتم تشغيل MP3 تلقائياً لضمان التوافق.
+                  </p>
+                )}
               </section>
 
               <div className="h-px bg-slate-100 dark:bg-slate-800" />
@@ -521,7 +586,8 @@ export default function AudioOptionsModal() {
                                 سورة {meta?.name ?? item.surahId} • {itemReciter.shortName}
                               </p>
                               <p className="text-[10px] text-slate-400 dark:text-slate-500">
-                                {formatBytesArabic(item.bytes)}
+                                {formatBytesArabic(item.bytes)} •{' '}
+                                {(item.format ?? (item.audioUrl?.endsWith('.opus') ? 'opus' : 'mp3')).toUpperCase()}
                               </p>
                             </button>
                             <button
@@ -549,8 +615,8 @@ export default function AudioOptionsModal() {
               </section>
             </div>
           </motion.div>
-        </>
-      )}
+        )}
+      </AnimatePresence>
 
       <ConfirmDialog
         isOpen={pendingDelete !== null}
@@ -575,6 +641,6 @@ export default function AudioOptionsModal() {
           if (!isDeleting) setPendingDelete(null);
         }}
       />
-    </AnimatePresence>
+    </>
   );
 }
