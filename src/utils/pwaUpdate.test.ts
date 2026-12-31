@@ -7,6 +7,7 @@ import {
   getAppVersion,
   isBuildMismatch,
   isChunkLoadErrorMessage,
+  shouldAutoReloadForBuild,
   shouldCheckForAppUpdate,
   shouldReloadOnControllerChange,
 } from './pwaUpdate';
@@ -87,6 +88,36 @@ test('canTriggerSafeReload respects cooldown window cleanly', () => {
   assert.equal(canTriggerSafeReload(20_000, 0, 10_000), true);
   assert.equal(canTriggerSafeReload(20_000, 15_000, 10_000), false);
   assert.equal(canTriggerSafeReload(26_000, 15_000, 10_000), true);
+});
+
+test('shouldAutoReloadForBuild prevents repeat reload for the same buildId while allowing new builds', () => {
+  assert.equal(
+    shouldAutoReloadForBuild({
+      remoteBuildId: 'build-2',
+      lastReloadedBuildId: null,
+      nowMs: 20_000,
+      lastReloadMs: 0,
+    }),
+    true
+  );
+  assert.equal(
+    shouldAutoReloadForBuild({
+      remoteBuildId: 'build-2',
+      lastReloadedBuildId: 'build-2',
+      nowMs: 99_000,
+      lastReloadMs: 0,
+    }),
+    false
+  );
+  assert.equal(
+    shouldAutoReloadForBuild({
+      remoteBuildId: 'build-3',
+      lastReloadedBuildId: 'build-2',
+      nowMs: 50_000,
+      lastReloadMs: 10_000,
+    }),
+    true
+  );
 });
 
 test('PERIODIC_UPDATE_INTERVAL_MS is set to 30 minutes and getAppVersion returns semver', () => {

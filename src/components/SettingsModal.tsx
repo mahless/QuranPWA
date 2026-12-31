@@ -382,20 +382,25 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                   الإصدار <span dir="ltr">v{appVersion}</span>
                 </span>
 
-                {updateStatus === 'available' || updateStatus === 'updating' ? (
+                {updateStatus === 'available' || updateStatus === 'updating' || updateStatus === 'downloading' ? (
                   <button
                     type="button"
                     onClick={triggerApplyUpdate}
-                    disabled={updateStatus === 'updating'}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary dark:bg-emerald-500 text-white text-xs font-black active:scale-95 transition-all disabled:opacity-60"
+                    disabled={updateStatus === 'updating' || updateStatus === 'downloading'}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary dark:bg-emerald-500 text-white text-xs font-black active:scale-95 transition-all disabled:opacity-70"
                   >
-                    <RefreshCw size={13} className={updateStatus === 'updating' ? 'animate-spin' : ''} />
+                    <RefreshCw
+                      size={13}
+                      className={updateStatus === 'updating' || updateStatus === 'downloading' ? 'animate-spin' : ''}
+                    />
                     <span>
-                      {updateStatus === 'updating'
-                        ? 'جارٍ التحديث...'
-                        : availableVersion
-                          ? `حدّث الآن (${availableVersion})`
-                          : 'حدّث الآن'}
+                      {updateStatus === 'downloading'
+                        ? 'جارٍ تحميل التحديث...'
+                        : updateStatus === 'updating'
+                          ? 'جارٍ التحديث...'
+                          : availableVersion
+                            ? `حدّث الآن (${availableVersion})`
+                            : 'حدّث الآن'}
                     </span>
                   </button>
                 ) : (

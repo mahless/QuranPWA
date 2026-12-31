@@ -10,7 +10,19 @@ export const UpdateBanner: React.FC = () => {
   const dismissUpdate = useUpdateStore((state) => state.dismissUpdate);
   const triggerApplyUpdate = useUpdateStore((state) => state.triggerApplyUpdate);
 
-  const isVisible = status === 'updating' || (status === 'available' && !dismissed);
+  const isInProgress = status === 'downloading' || status === 'updating';
+  const isVisible = isInProgress || (status === 'available' && !dismissed);
+
+  const message =
+    status === 'downloading'
+      ? availableVersion
+        ? `جارٍ تحميل التحديث (${availableVersion})...`
+        : 'جارٍ تحميل التحديث...'
+      : status === 'updating'
+        ? 'جارٍ تطبيق التحديث دون فقدان بياناتك...'
+        : availableVersion
+          ? `يتوفر تحديث جديد (${availableVersion})`
+          : 'يتوفر تحديث جديد للتطبيق';
 
   return (
     <AnimatePresence>
@@ -29,15 +41,9 @@ export const UpdateBanner: React.FC = () => {
             <div className="flex items-center gap-2 min-w-0 flex-1">
               <RefreshCw
                 size={15}
-                className={`shrink-0 ${status === 'updating' ? 'animate-spin' : ''}`}
+                className={`shrink-0 ${isInProgress ? 'animate-spin' : ''}`}
               />
-              <span className="leading-snug truncate">
-                {status === 'updating'
-                  ? 'جارٍ التحديث دون فقدان بياناتك...'
-                  : availableVersion
-                    ? `يتوفر تحديث جديد (${availableVersion})`
-                    : 'يتوفر تحديث جديد للتطبيق'}
-              </span>
+              <span className="leading-snug truncate">{message}</span>
             </div>
 
             {status === 'available' && (

@@ -9,8 +9,10 @@ export interface PwaRegisterCallbacks {
 export type RegisterSWFn = (options?: PwaRegisterCallbacks) => (reloadPage?: boolean) => Promise<void>;
 
 const UPDATE_RELOAD_TS_KEY = 'pwa_sw_update_reload_ts';
+const UPDATE_RELOADED_BUILD_KEY = 'pwa_sw_reloaded_build';
 const DEFAULT_UPDATE_CHECK_COOLDOWN_MS = 15_000;
 const DEFAULT_RELOAD_COOLDOWN_MS = 10_000;
+const SW_INSTALL_WAIT_TIMEOUT_MS = 12_000;
 export const PERIODIC_UPDATE_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
 
 export function shouldCheckForAppUpdate(
@@ -45,6 +47,20 @@ export function isBuildMismatch(
   if (!localBuildId || !remoteBuildId) return false;
   if (localBuildId === 'dev' || remoteBuildId === 'dev') return false;
   return localBuildId.trim() !== remoteBuildId.trim();
+}
+
+export function shouldAutoReloadForBuild(options: {
+  remoteBuildId: string | null | undefined;
+  lastReloadedBuildId: string | null | undefined;
+  nowMs: number;
+  lastReloadMs: number;
+  cooldownMs?: number;
+}): boolean {
+  const { remoteBuildId, lastReloadedBuildId, nowMs, lastReloadMs, cooldownMs } = options;
+  if (remoteBuildId && lastReloadedBuildId && remoteBuildId === lastReloadedBuildId) {
+    return false;
+  }
+  return canTriggerSafeReload(nowMs, lastReloadMs, cooldownMs ?? DEFAULT_RELOAD_COOLDOWN_MS);
 }
 
 export function isChunkLoadErrorMessage(error: unknown): boolean {
@@ -102,21 +118,35 @@ function getLastReloadMs(): number {
   }
 }
 
-function markReloadAttempt(nowMs: number): void {
+function getLastReloadedBuildId(): string | null {
+  try {
+    return sessionStorage.getItem(UPDATE_RELOADED_BUILD_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function markReloadAttempt(nowMs: number, buildId?: string | null): void {
   try {
     sessionStorage.setItem(UPDATE_RELOAD_TS_KEY, String(nowMs));
+    if (buildId) {
+      sessionStorage.setItem(UPDATE_RELOADED_BUILD_KEY, buildId);
+    }
   } catch {
     // Ignore sessionStorage restrictions
   }
 }
 
-function performSafeReload(cooldownMs: number = DEFAULT_RELOAD_COOLDOWN_MS): boolean {
+function performSafeReload(
+  options: { cooldownMs?: number; buildId?: string | null; bypassCooldown?: boolean } = {}
+): boolean {
   if (typeof window === 'undefined') return false;
   const now = Date.now();
-  if (!canTriggerSafeReload(now, getLastReloadMs(), cooldownMs)) {
+  const cooldownMs = options.cooldownMs ?? DEFAULT_RELOAD_COOLDOWN_MS;
+  if (!options.bypassCooldown && !canTriggerSafeReload(now, getLastReloadMs(), cooldownMs)) {
     return false;
   }
-  markReloadAttempt(now);
+  markReloadAttempt(now, options.buildId);
   window.location.reload();
   return true;
 }
@@ -133,6 +163,44 @@ async function resolveActiveRegistration(
   }
 }
 
+/**
+ * Waits for an installing Service Worker to finish installing and enter `waiting`
+ * so we never reload prematurely while the old SW is still active (which previously
+ * forced users to click "Update Now" twice).
+ */
+async function waitForWaitingWorker(
+  registration: ServiceWorkerRegistration,
+  timeoutMs: number = SW_INSTALL_WAIT_TIMEOUT_MS
+): Promise<boolean> {
+  if (registration.waiting) return true;
+
+  const installing = registration.installing;
+  if (!installing) return false;
+
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (ready: boolean) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      installing.removeEventListener('statechange', onStateChange);
+      resolve(ready);
+    };
+
+    const onStateChange = () => {
+      if (installing.state === 'installed' || registration.waiting) {
+        finish(Boolean(registration.waiting));
+      } else if (installing.state === 'redundant') {
+        finish(false);
+      }
+    };
+
+    const timer = window.setTimeout(() => finish(Boolean(registration.waiting)), timeoutMs);
+    installing.addEventListener('statechange', onStateChange);
+    onStateChange();
+  });
+}
+
 export async function recoverFromChunkError(): Promise<boolean> {
   if (typeof window === 'undefined' || !navigator.onLine) {
     return false;
@@ -147,13 +215,14 @@ export async function recoverFromChunkError(): Promise<boolean> {
     const registration = await resolveActiveRegistration();
     if (registration) {
       await registration.update().catch(() => {});
+      await waitForWaitingWorker(registration, 4_000);
       activateWaitingServiceWorker(registration);
     }
   } catch {
     // Continue to safe reload
   }
 
-  return performSafeReload(4_000);
+  return performSafeReload({ cooldownMs: 4_000 });
 }
 
 export function getAppVersion(): string {
@@ -182,49 +251,91 @@ export function registerAutoUpdatePWA(registerSW: RegisterSWFn, explicitBuildId?
   let activeRegistration: ServiceWorkerRegistration | undefined;
   let lastUpdateCheckMs = 0;
   let reloadScheduled = false;
-  let userRequestedUpdate = false;
+  let updateFlowRunning = false;
   let detectedRemoteVersion: string | null = null;
+  let detectedRemoteBuildId: string | null = null;
 
-  const scheduleReload = () => {
+  const scheduleReload = (bypassCooldown = false) => {
     if (reloadScheduled) return;
-    if (performSafeReload(DEFAULT_RELOAD_COOLDOWN_MS)) {
+    if (performSafeReload({ buildId: detectedRemoteBuildId, bypassCooldown })) {
       reloadScheduled = true;
     }
   };
 
-  const applyPendingUpdate = () => {
-    if (userRequestedUpdate) return;
-    userRequestedUpdate = true;
-    useUpdateStore.getState().setUpdating();
-
-    void resolveActiveRegistration(activeRegistration).then((reg) => {
-      if (reg) {
-        activeRegistration = reg;
-        const sent = activateWaitingServiceWorker(reg);
-        if (sent) {
-          // Wait briefly for controllerchange, then fallback reload cleanly
-          window.setTimeout(() => scheduleReload(), 1500);
-          return;
-        }
-        void reg.update().catch(() => {});
-      }
-      window.setTimeout(() => scheduleReload(), 600);
+  const offerManualFallback = () => {
+    updateFlowRunning = false;
+    useUpdateStore.getState().setUpdateAvailable({
+      version: detectedRemoteVersion,
+      applyUpdate: () => {
+        void runUpdateFlow(true);
+      },
+      forceShow: true,
     });
   };
 
-  const notifyUpdateAvailable = (version?: string | null, forceShow = false) => {
-    if (version) {
-      detectedRemoteVersion = version;
+  /**
+   * Single-pass automatic update flow:
+   * 1. Show "جارٍ تحميل التحديث..." while fetching/installing the new SW.
+   * 2. Wait for `registration.waiting` to be ready (prevents premature reload).
+   * 3. Show "جارٍ تطبيق التحديث دون فقدان بياناتك..." and send SKIP_WAITING.
+   * 4. Reload cleanly once `controllerchange` fires (or safe fallback once per buildId).
+   */
+  const runUpdateFlow = async (userInitiated: boolean) => {
+    if (updateFlowRunning || reloadScheduled) return;
+    if (!navigator.onLine && !activeRegistration?.waiting) {
+      offerManualFallback();
+      return;
     }
-    useUpdateStore.getState().setUpdateAvailable({
-      version: detectedRemoteVersion,
-      applyUpdate: applyPendingUpdate,
-      forceShow,
-    });
+
+    updateFlowRunning = true;
+    useUpdateStore.getState().setDownloading(detectedRemoteVersion);
+
+    try {
+      const reg = await resolveActiveRegistration(activeRegistration);
+      if (reg) {
+        activeRegistration = reg;
+
+        // If no waiting worker yet, trigger update check and wait for installing SW to finish
+        if (!reg.waiting) {
+          await reg.update().catch(() => {});
+          await waitForWaitingWorker(reg, SW_INSTALL_WAIT_TIMEOUT_MS);
+        }
+
+        if (reg.waiting) {
+          useUpdateStore.getState().setUpdating();
+          const sent = activateWaitingServiceWorker(reg);
+          if (sent) {
+            // Wait briefly for controllerchange event; fallback reload bypasses cooldown
+            // because the user/app already requested activating a verified waiting SW.
+            window.setTimeout(() => scheduleReload(true), 2500);
+            return;
+          }
+        }
+      }
+
+      // No waiting worker found (e.g., server updated version.json without a new SW file yet).
+      // Reload automatically at most once per buildId to prevent loops; otherwise show manual button.
+      if (
+        userInitiated ||
+        shouldAutoReloadForBuild({
+          remoteBuildId: detectedRemoteBuildId,
+          lastReloadedBuildId: getLastReloadedBuildId(),
+          nowMs: Date.now(),
+          lastReloadMs: getLastReloadMs(),
+        })
+      ) {
+        useUpdateStore.getState().setUpdating();
+        window.setTimeout(() => scheduleReload(userInitiated), 350);
+      } else {
+        offerManualFallback();
+      }
+    } catch {
+      offerManualFallback();
+    }
   };
 
   const checkRemoteVersion = async () => {
-    if (!navigator.onLine || !currentBuildId) return;
+    if (!navigator.onLine || !currentBuildId || updateFlowRunning) return;
     try {
       const response = await fetch(`/version.json?t=${Date.now()}`, {
         cache: 'no-store',
@@ -238,13 +349,10 @@ export function registerAutoUpdatePWA(registerSW: RegisterSWFn, explicitBuildId?
         return;
       }
 
-      const reg = await resolveActiveRegistration(activeRegistration);
-      if (reg) {
-        activeRegistration = reg;
-        void reg.update().catch(() => {});
-      }
+      detectedRemoteVersion = data.version ?? detectedRemoteVersion;
+      detectedRemoteBuildId = data.buildId ?? detectedRemoteBuildId;
 
-      notifyUpdateAvailable(data.version ?? null);
+      void runUpdateFlow(false);
     } catch {
       // Offline or unreachable — skip silently
     }
@@ -262,7 +370,8 @@ export function registerAutoUpdatePWA(registerSW: RegisterSWFn, explicitBuildId?
       if (reg) {
         activeRegistration = reg;
         if (reg.waiting && navigator.serviceWorker.controller) {
-          notifyUpdateAvailable(detectedRemoteVersion);
+          void runUpdateFlow(false);
+          return;
         }
         void reg.update().catch(() => {});
       }
@@ -274,8 +383,8 @@ export function registerAutoUpdatePWA(registerSW: RegisterSWFn, explicitBuildId?
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (reloadScheduled) return;
 
-    if (userRequestedUpdate) {
-      scheduleReload();
+    if (updateFlowRunning) {
+      scheduleReload(true);
       return;
     }
 
@@ -286,43 +395,45 @@ export function registerAutoUpdatePWA(registerSW: RegisterSWFn, explicitBuildId?
         lastReloadMs: getLastReloadMs(),
       })
     ) {
-      // Another tab or browser update activated a new SW — prompt cleanly instead of cutting off reading
-      notifyUpdateAvailable(detectedRemoteVersion, true);
+      useUpdateStore.getState().setUpdating();
+      scheduleReload(true);
     }
   });
 
   navigator.serviceWorker.addEventListener('message', (event: MessageEvent) => {
     const data = event.data as { type?: string; buildId?: string; version?: string } | undefined;
     if (data?.type === 'SW_ACTIVATED' && isBuildMismatch(currentBuildId, data.buildId)) {
-      if (userRequestedUpdate) {
-        scheduleReload();
-      } else {
-        notifyUpdateAvailable(data.version ?? null);
-      }
+      detectedRemoteVersion = data.version ?? detectedRemoteVersion;
+      detectedRemoteBuildId = data.buildId ?? detectedRemoteBuildId;
+      useUpdateStore.getState().setUpdating();
+      scheduleReload(true);
     }
   });
 
   registerSW({
     immediate: true,
     onNeedRefresh() {
-      notifyUpdateAvailable(detectedRemoteVersion);
+      void runUpdateFlow(false);
     },
     onRegisteredSW(_swUrl, registration) {
       if (!registration) return;
       activeRegistration = registration;
 
-      // Prompt if an updated worker is already waiting
+      // Immediately apply automatically if an updated worker is already waiting
       if (registration.waiting && navigator.serviceWorker.controller) {
-        notifyUpdateAvailable(detectedRemoteVersion);
+        void runUpdateFlow(false);
       }
 
-      // Watch for updates discovered during or after registration
+      // Show "جارٍ تحميل التحديث..." while a new SW installs, then activate automatically
       registration.addEventListener('updatefound', () => {
         const installing = registration.installing;
         if (!installing) return;
+        if (navigator.serviceWorker.controller) {
+          useUpdateStore.getState().setDownloading(detectedRemoteVersion);
+        }
         installing.addEventListener('statechange', () => {
           if (installing.state === 'installed' && navigator.serviceWorker.controller) {
-            notifyUpdateAvailable(detectedRemoteVersion);
+            void runUpdateFlow(false);
           }
         });
       });

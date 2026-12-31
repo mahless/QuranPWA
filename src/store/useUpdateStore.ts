@@ -1,12 +1,13 @@
 import { create } from 'zustand';
 
-export type UpdateStatus = 'idle' | 'available' | 'updating';
+export type UpdateStatus = 'idle' | 'downloading' | 'available' | 'updating';
 
 interface UpdateState {
   status: UpdateStatus;
   availableVersion: string | null;
   dismissed: boolean;
   applyUpdateFn: (() => void) | null;
+  setDownloading: (version?: string | null) => void;
   setUpdateAvailable: (options: {
     version?: string | null;
     applyUpdate: () => void;
@@ -24,6 +25,15 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
   availableVersion: null,
   dismissed: false,
   applyUpdateFn: null,
+  setDownloading: (version = null) =>
+    set((state) => {
+      if (state.status === 'updating') return state;
+      return {
+        status: 'downloading',
+        availableVersion: version ?? state.availableVersion,
+        dismissed: false,
+      };
+    }),
   setUpdateAvailable: ({ version = null, applyUpdate, forceShow = false }) =>
     set((state) => {
       if (state.status === 'updating') {
