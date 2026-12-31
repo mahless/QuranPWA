@@ -75,6 +75,56 @@ export function getDownloadedRecitersForSurah(
 }
 
 /**
+ * Returns reciter IDs ordered for offline playback of a surah:
+ * 1. The requested reciter first (always tried first).
+ * 2. Other reciters that have a recorded download for this surah, newest first.
+ * 3. Remaining curated reciters (for Cache API safety scan if local metadata is stale).
+ */
+export function getOfflineReciterLookupOrder(
+  requestedReciterId: ReciterId,
+  surahId: number,
+  downloadedMap: Record<string, DownloadedSurahRecord>
+): { recordedFallbacks: ReciterId[]; unrecordedFallbacks: ReciterId[] } {
+  const recordedFallbacks = getDownloadedRecitersForSurah(surahId, downloadedMap)
+    .filter((record) => record.reciterId !== requestedReciterId)
+    .sort((a, b) => (b.downloadedAt || 0) - (a.downloadedAt || 0))
+    .map((record) => record.reciterId);
+
+  const seen = new Set<ReciterId>([requestedReciterId, ...recordedFallbacks]);
+  const unrecordedFallbacks = RECITERS.map((r) => r.id).filter((id) => !seen.has(id));
+
+  return { recordedFallbacks, unrecordedFallbacks };
+}
+
+/**
+ * Builds the Arabic offline error message, naming any other reciters that already have
+ * the requested surah cached locally when the user explicitly chose an undownloaded reciter.
+ */
+export function buildOfflineUnavailableMessage(
+  requestedReciterId: ReciterId,
+  surahId: number,
+  downloadedMap: Record<string, DownloadedSurahRecord>,
+  explicitReciterChoice: boolean
+): string {
+  if (!explicitReciterChoice) {
+    return 'لا يوجد اتصال بالإنترنت وهذه السورة غير محمّلة على جهازك.';
+  }
+  const availableNames = getDownloadedRecitersForSurah(surahId, downloadedMap)
+    .filter((record) => record.reciterId !== requestedReciterId)
+    .sort((a, b) => (b.downloadedAt || 0) - (a.downloadedAt || 0))
+    .map((record) => RECITERS.find((r) => r.id === record.reciterId)?.shortName)
+    .filter((name): name is string => Boolean(name));
+
+  const requestedName =
+    RECITERS.find((r) => r.id === requestedReciterId)?.shortName ?? 'هذا القارئ';
+
+  if (availableNames.length > 0) {
+    return `لا يوجد اتصال بالإنترنت والسورة غير محمّلة بصوت ${requestedName}. المتاح بدون نت: ${availableNames.join('، ')}.`;
+  }
+  return `لا يوجد اتصال بالإنترنت وهذه السورة غير محمّلة بصوت ${requestedName}.`;
+}
+
+/**
  * Summarizes downloaded surah counts and total bytes per curated reciter.
  */
 export function summarizeDownloadsByReciter(

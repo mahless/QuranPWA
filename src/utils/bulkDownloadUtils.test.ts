@@ -4,11 +4,13 @@ import type { DownloadedSurahRecord } from '../services/quranAudioOffline';
 import {
   FULL_QURAN_SURAH_IDS,
   JUZ_30_SURAH_IDS,
+  buildOfflineUnavailableMessage,
   computeBulkProgressPercent,
   computePendingSurahs,
   estimateScopeSizeLabel,
   formatStorageQuotaArabic,
   getDownloadedRecitersForSurah,
+  getOfflineReciterLookupOrder,
   getRecommendedConcurrency,
   shouldRetryDownloadError,
   summarizeDownloadsByReciter,
@@ -99,4 +101,39 @@ test('progress percent, storage estimate labels, and retry/concurrency rules beh
   assert.equal(getRecommendedConcurrency(true, '4g'), 1);
   assert.equal(getRecommendedConcurrency(false, '3g'), 1);
   assert.equal(getRecommendedConcurrency(false, '4g'), 2);
+});
+
+test('getOfflineReciterLookupOrder prioritizes newest downloaded fallback reciters before unrecorded scan', () => {
+  const olderAlafasy = { ...makeRecord('alafasy', 78, 500_000, 'opus'), downloadedAt: 1000 };
+  const newerBadr = { ...makeRecord('badr_turki', 78, 600_000, 'opus'), downloadedAt: 2000 };
+  const map: Record<string, DownloadedSurahRecord> = {
+    'alafasy:78': olderAlafasy,
+    'badr_turki:78': newerBadr,
+  };
+
+  const order = getOfflineReciterLookupOrder('minshawi', 78, map);
+  assert.deepEqual(order.recordedFallbacks, ['badr_turki', 'alafasy']);
+  assert.equal(order.unrecordedFallbacks.includes('minshawi'), false);
+  assert.equal(order.unrecordedFallbacks.includes('badr_turki'), false);
+  assert.equal(order.unrecordedFallbacks.includes('alafasy'), false);
+  assert.equal(order.unrecordedFallbacks.length, 3);
+});
+
+test('buildOfflineUnavailableMessage names downloaded reciters when user explicitly picks an undownloaded reciter', () => {
+  const map: Record<string, DownloadedSurahRecord> = {
+    'badr_turki:78': { ...makeRecord('badr_turki', 78, 600_000, 'opus'), downloadedAt: 2000 },
+  };
+
+  assert.equal(
+    buildOfflineUnavailableMessage('minshawi', 78, map, false),
+    'لا يوجد اتصال بالإنترنت وهذه السورة غير محمّلة على جهازك.'
+  );
+  assert.equal(
+    buildOfflineUnavailableMessage('minshawi', 78, map, true),
+    'لا يوجد اتصال بالإنترنت والسورة غير محمّلة بصوت المنشاوي. المتاح بدون نت: بدر التركي.'
+  );
+  assert.equal(
+    buildOfflineUnavailableMessage('minshawi', 1, map, true),
+    'لا يوجد اتصال بالإنترنت وهذه السورة غير محمّلة بصوت المنشاوي.'
+  );
 });

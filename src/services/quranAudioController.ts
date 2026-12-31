@@ -35,6 +35,10 @@ import {
   reconcileDownloadedRecords,
   removeDownloadedSurah,
 } from './quranAudioOffline';
+import {
+  buildOfflineUnavailableMessage,
+  getOfflineReciterLookupOrder,
+} from '../utils/bulkDownloadUtils';
 
 interface SurahMeta {
   number: number;
@@ -402,6 +406,18 @@ class QuranAudioController {
         return;
       }
 
+      if (state.isPlayingFromOfflineCache) {
+        state.patchPlayback({
+          isPlaying: false,
+          isLoading: false,
+          error:
+            this.activeFormat === 'opus'
+              ? 'تعذر تشغيل الملف المحمّل بصيغة Opus على هذا الجهاز. جرّب إعادة تحميل السورة بصيغة MP3.'
+              : 'تعذر تشغيل الملف المحمّل لهذه السورة. جرّب إعادة تحميلها.',
+        });
+        return;
+      }
+
       const offline = typeof navigator !== 'undefined' && !navigator.onLine;
       state.patchPlayback({
         isPlaying: false,
@@ -548,20 +564,52 @@ class QuranAudioController {
     }
 
     // Check dedicated offline audio Cache API first
-    const cachedAudio = await getCachedSurahBlobUrl(reciterId, surahId);
+    let resolvedReciterId: ReciterId = reciterId;
+    let resolvedReciter = reciter;
+    let resolvedBaseKey = baseKey;
+    let cachedAudio = await getCachedSurahBlobUrl(reciterId, surahId);
     if (this.activeLoadToken !== token) {
       if (cachedAudio) URL.revokeObjectURL(cachedAudio.url);
       return;
     }
 
     const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+    // If offline and the active reciter isn't cached (e.g. user downloaded Juz Amma for another reciter),
+    // automatically play an available downloaded reciter for this surah instead of failing.
+    if (!cachedAudio && isOffline && !options.reciterId) {
+      const { recordedFallbacks, unrecordedFallbacks } = getOfflineReciterLookupOrder(
+        reciterId,
+        surahId,
+        useAudioStore.getState().downloadedMap
+      );
+      for (const candidateReciterId of [...recordedFallbacks, ...unrecordedFallbacks]) {
+        const candidateAudio = await getCachedSurahBlobUrl(candidateReciterId, surahId);
+        if (this.activeLoadToken !== token) {
+          if (candidateAudio) URL.revokeObjectURL(candidateAudio.url);
+          return;
+        }
+        if (candidateAudio) {
+          cachedAudio = candidateAudio;
+          resolvedReciterId = candidateReciterId;
+          resolvedReciter = getReciterById(candidateReciterId);
+          resolvedBaseKey = buildDownloadedAudioKey(candidateReciterId, surahId);
+          break;
+        }
+      }
+    }
+
     if (!cachedAudio && isOffline) {
       store.patchPlayback({
         isOpen: true,
         isPlaying: false,
         isLoading: false,
         isPlayingFromOfflineCache: false,
-        error: 'لا يوجد اتصال بالإنترنت وهذه السورة غير محمّلة على جهازك.',
+        error: buildOfflineUnavailableMessage(
+          reciterId,
+          surahId,
+          useAudioStore.getState().downloadedMap,
+          Boolean(options.reciterId)
+        ),
         currentSurahId: surahId,
         currentAyah: startAyah,
         playbackRange: range,
@@ -580,12 +628,13 @@ class QuranAudioController {
       this.activeBlobUrl = cachedAudio.url;
     }
     this.activeFormat = resolvedFormat;
-    this.activeSourceKey = `${baseKey}:${resolvedFormat}`;
+    this.activeSourceKey = `${resolvedBaseKey}:${resolvedFormat}`;
     this.fallbackAttemptedForToken = null;
 
     this.shouldShowLoadingOnLoad = autoPlay;
 
     store.patchPlayback({
+      reciterId: resolvedReciterId,
       isLoading: autoPlay,
       isPlayingFromOfflineCache: Boolean(cachedAudio),
       currentAyah: startAyah,
@@ -609,7 +658,7 @@ class QuranAudioController {
       });
     }
 
-    const timings = await fetchAyatTimings(reciter.id, surahId);
+    const timings = await fetchAyatTimings(resolvedReciter.id, surahId);
     if (this.activeLoadToken !== token) return;
 
     useAudioStore.getState().patchPlayback({

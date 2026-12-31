@@ -78,9 +78,18 @@ export async function getCachedSurahBlobUrl(
   try {
     const cache = await window.caches.open(AUDIO_OFFLINE_CACHE_NAME);
     for (const candidate of candidates) {
-      const match = await cache.match(candidate.url);
+      const match = await cache.match(candidate.url, { ignoreVary: true, ignoreSearch: true });
       if (match) {
-        const blob = await match.blob();
+        const rawBlob = await match.blob();
+        if (rawBlob.size === 0) continue;
+        const expectedType =
+          rawBlob.type && rawBlob.type !== 'application/octet-stream'
+            ? rawBlob.type
+            : candidate.format === 'opus'
+              ? 'audio/ogg'
+              : 'audio/mpeg';
+        const blob =
+          rawBlob.type === expectedType ? rawBlob : rawBlob.slice(0, rawBlob.size, expectedType);
         return { url: URL.createObjectURL(blob), format: candidate.format };
       }
     }
@@ -110,7 +119,7 @@ export async function getCachedAyatTimings(
   try {
     const cache = await window.caches.open(AUDIO_OFFLINE_CACHE_NAME);
     for (const url of urls) {
-      const match = await cache.match(url);
+      const match = await cache.match(url, { ignoreVary: true, ignoreSearch: true });
       if (!match) continue;
       try {
         const data = await match.json();
@@ -145,7 +154,7 @@ export async function reconcileDownloadedRecords(): Promise<Record<string, Downl
           changed = true;
           return;
         }
-        const exists = await cache.match(record.audioUrl);
+        const exists = await cache.match(record.audioUrl, { ignoreVary: true, ignoreSearch: true });
         if (exists) {
           verified[key] = record;
         } else {
@@ -266,6 +275,10 @@ export async function downloadSurahForOffline(
     finalBlob = new Blob(chunks as BlobPart[], { type: contentType });
   } else {
     finalBlob = await audioResponse.blob();
+  }
+
+  if (finalBlob.size === 0) {
+    throw new Error('تعذر حفظ ملف السورة الصوتي لأنه فارغ. يرجى المحاولة مرة أخرى.');
   }
 
   const cache = await window.caches.open(AUDIO_OFFLINE_CACHE_NAME);

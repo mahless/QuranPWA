@@ -1,15 +1,17 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, Headphones, X } from 'lucide-react';
+import { Check, CheckCircle2, Headphones, X } from 'lucide-react';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { useScrollLock } from '../hooks/useScrollLock';
 import { useAudioStore } from '../store/useAudioStore';
 import { quranAudioController } from '../services/quranAudioController';
-import { RECITERS } from '../utils/quranAudioUtils';
+import { RECITERS, buildDownloadedAudioKey } from '../utils/quranAudioUtils';
 
 export default function ReciterPickerModal() {
   const isOpen = useAudioStore((state) => state.isReciterModalOpen);
   const selectedReciterId = useAudioStore((state) => state.reciterId);
+  const currentSurahId = useAudioStore((state) => state.currentSurahId);
+  const downloadedMap = useAudioStore((state) => state.downloadedMap);
   const close = () => useAudioStore.getState().setReciterModalOpen(false);
 
   useModalBackHandler(isOpen, close, 'reciter_picker');
@@ -20,6 +22,7 @@ export default function ReciterPickerModal() {
       {isOpen && (
         <>
           <motion.div
+            key="reciter-picker-backdrop"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -27,6 +30,7 @@ export default function ReciterPickerModal() {
             onClick={close}
           />
           <motion.div
+            key="reciter-picker-dialog"
             role="dialog"
             aria-modal="true"
             aria-label="اختيار القارئ"
@@ -64,6 +68,9 @@ export default function ReciterPickerModal() {
             <div className="p-4 space-y-2.5 max-h-[65vh] overflow-y-auto">
               {RECITERS.map((reciter) => {
                 const isSelected = reciter.id === selectedReciterId;
+                const isDownloadedHere =
+                  currentSurahId !== null &&
+                  Boolean(downloadedMap[buildDownloadedAudioKey(reciter.id, currentSurahId)]);
                 return (
                   <button
                     key={reciter.id}
@@ -77,7 +84,18 @@ export default function ReciterPickerModal() {
                     }`}
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="font-bold text-base truncate">{reciter.name}</p>
+                      <p className="font-bold text-base truncate flex items-center gap-1.5">
+                        <span className="truncate">{reciter.name}</span>
+                        {isDownloadedHere && (
+                          <span
+                            title="محمّلة بدون إنترنت"
+                            className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 shrink-0"
+                          >
+                            <CheckCircle2 size={13} />
+                            <span>محمّلة</span>
+                          </span>
+                        )}
+                      </p>
                       <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
                         {reciter.rewaya} • {reciter.style}
                       </p>
