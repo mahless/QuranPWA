@@ -2,7 +2,9 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Settings, Sun, Moon, Type, Monitor, Download, Upload, HardDrive, CheckCircle2, AlertCircle, Smartphone, RefreshCw } from 'lucide-react';
 import { useStore } from '../store/useStore';
+import { useAudioStore } from '../store/useAudioStore';
 import { useUpdateStore } from '../store/useUpdateStore';
+import { formatBytesArabic } from '../utils/quranAudioUtils';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { useScrollLock } from '../hooks/useScrollLock';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -276,6 +278,14 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
               <hr className="border-slate-100 dark:border-emerald-500/10 my-1" />
 
+              {/* Offline Audio Downloads Manager Entry */}
+              <OfflineDownloadsRow onOpenManager={() => {
+                onClose();
+                useAudioStore.getState().setDownloadManagerOpen(true);
+              }} />
+
+              <hr className="border-slate-100 dark:border-emerald-500/10 my-1" />
+
               {/* Local Single-File Backup & Restore */}
               <div className="space-y-3 pt-1">
                 <div className="flex items-center justify-between gap-2">
@@ -399,5 +409,41 @@ export default function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         </>
       )}
     </AnimatePresence>
+  );
+}
+
+function OfflineDownloadsRow({ onOpenManager }: { onOpenManager: () => void }) {
+  const downloadedMap = useAudioStore((state) => state.downloadedMap);
+  const bulkStatus = useAudioStore((state) => state.bulkDownload.status);
+  const items = Object.values(downloadedMap);
+  const totalBytes = items.reduce((acc, item) => acc + (item.bytes || 0), 0);
+
+  return (
+    <button
+      type="button"
+      onClick={onOpenManager}
+      className="w-full flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 text-right active:scale-[0.98] transition-all"
+    >
+      <div className="flex items-center gap-2.5 min-w-0">
+        <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+          <Download size={18} />
+        </div>
+        <div className="min-w-0">
+          <p className="text-sm font-black text-slate-800 dark:text-slate-100 truncate">
+            التلاوات المحمّلة (بدون نت)
+          </p>
+          <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+            {bulkStatus === 'running'
+              ? 'جارٍ تنزيل السور...'
+              : items.length > 0
+                ? `${items.length} سورة • ${formatBytesArabic(totalBytes)}`
+                : 'تحميل السور أو جزء عمّ أو المصحف كاملًا'}
+          </p>
+        </div>
+      </div>
+      <span className="text-xs font-black text-primary dark:text-emerald-400 shrink-0">
+        إدارة
+      </span>
+    </button>
   );
 }

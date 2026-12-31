@@ -1,12 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search as SearchIcon, LayoutGrid, Layers, X } from 'lucide-react';
+import { Search as SearchIcon, LayoutGrid, Layers, X, HardDrive, Loader2 } from 'lucide-react';
 import SurahCard from '../components/SurahCard';
 import surahsData from '../data/surahs.json';
 import juzMapping from '../data/juz_mapping.json';
 import { Surah } from '../types/quran';
 import { normalizeArabic, formatJuzLabel } from '../utils/arabicUtils';
 import { getJuzRoute } from '../utils/quranRangeUtils';
+import { computeBulkProgressPercent } from '../utils/bulkDownloadUtils';
+import { getReciterById } from '../utils/quranAudioUtils';
+import { useAudioStore } from '../store/useAudioStore';
+import { quranAudioBulkDownload } from '../services/quranAudioBulkDownload';
 import AyahNumber from '../components/AyahNumber';
 import { OfflineHeaderButton } from '../components/OfflineHeaderButton';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -24,7 +28,23 @@ export default function Surahs() {
       setActiveTab(tabParam);
     }
   }, [searchParams]);
+
+  useEffect(() => {
+    quranAudioBulkDownload.hydrateSavedTask();
+  }, []);
   
+  const downloadedMap = useAudioStore((state) => state.downloadedMap);
+  const bulkDownload = useAudioStore((state) => state.bulkDownload);
+  const setDownloadManagerOpen = useAudioStore((state) => state.setDownloadManagerOpen);
+
+  const downloadedCount = useMemo(
+    () => Object.keys(downloadedMap).length,
+    [downloadedMap]
+  );
+  const showBulkBanner = bulkDownload.status === 'running' || bulkDownload.status === 'paused';
+  const bulkPct = computeBulkProgressPercent(bulkDownload.completedCount, bulkDownload.totalCount);
+  const bulkReciter = bulkDownload.reciterId ? getReciterById(bulkDownload.reciterId) : null;
+
   const normalizedQuery = normalizeArabic(searchQuery);
   const filteredSurahs = (surahsData as Surah[]).filter(surah => {
     const normalizedName = normalizeArabic(surah.name.toString());
@@ -70,34 +90,80 @@ export default function Surahs() {
 
       <div className="mt-4"></div>
 
-      <div className="mt-4 mb-6">
-        <div className="glass p-1.5 rounded-2xl flex items-center gap-1.5 card-shadow max-w-xs mx-auto">
-          {([
-            { id: 'surah', label: 'السور', icon: LayoutGrid },
-            { id: 'juz', label: 'الأجزاء', icon: Layers }
-          ] as const).map((tab) => (
-            <button
-              type="button"
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex-1 relative py-2.5 rounded-xl flex items-center justify-center gap-2 transition-all duration-300 ${
-                activeTab === tab.id 
-                ? 'text-primary dark:text-emerald-400 font-black' 
-                : 'text-slate-400 dark:text-slate-500 font-bold hover:text-slate-600 dark:hover:text-slate-300'
-              }`}
-            >
-              {activeTab === tab.id && (
-                <motion.div
-                  layoutId="activeTab"
-                  className="absolute inset-0 bg-primary/10 dark:bg-emerald-500/10 rounded-xl border border-primary/20 dark:border-emerald-500/20"
-                  transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
-                />
-              )}
-              <tab.icon size={18} className="relative z-10" />
-              <span className="text-sm relative z-10">{tab.label}</span>
-            </button>
-          ))}
+      <div className="mt-4 mb-5 space-y-3">
+        <div className="flex items-center justify-center gap-2 max-w-md mx-auto">
+          <div className="glass p-1.5 rounded-2xl flex items-center gap-1.5 card-shadow flex-1 max-w-xs">
+            {([
+              { id: 'surah', label: 'السور', icon: LayoutGrid },
+              { id: 'juz', label: 'الأجزاء', icon: Layers }
+            ] as const).map((tab) => (
+              <button
+                type="button"
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex-1 relative py-2.5 rounded-xl flex items-center justify-center gap-2 transition-all duration-300 ${
+                  activeTab === tab.id 
+                  ? 'text-primary dark:text-emerald-400 font-black' 
+                  : 'text-slate-400 dark:text-slate-500 font-bold hover:text-slate-600 dark:hover:text-slate-300'
+                }`}
+              >
+                {activeTab === tab.id && (
+                  <motion.div
+                    layoutId="activeTab"
+                    className="absolute inset-0 bg-primary/10 dark:bg-emerald-500/10 rounded-xl border border-primary/20 dark:border-emerald-500/20"
+                    transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
+                  />
+                )}
+                <tab.icon size={18} className="relative z-10" />
+                <span className="text-sm relative z-10">{tab.label}</span>
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setDownloadManagerOpen(true)}
+            aria-label="مدير التنزيلات للاستماع بدون إنترنت"
+            className="glass px-3 py-3 rounded-2xl card-shadow flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-primary dark:hover:text-emerald-400 active:scale-95 transition-all shrink-0 border border-transparent hover:border-primary/20 dark:hover:border-emerald-500/20"
+          >
+            {bulkDownload.status === 'running' ? (
+              <Loader2 size={17} className="animate-spin text-primary dark:text-emerald-400" />
+            ) : (
+              <HardDrive size={17} />
+            )}
+            <span className="text-xs font-black whitespace-nowrap">التنزيلات</span>
+            {downloadedCount > 0 && (
+              <span className="text-[11px] font-black text-primary dark:text-emerald-400">
+                ({downloadedCount})
+              </span>
+            )}
+          </button>
         </div>
+
+        {showBulkBanner && bulkReciter && (
+          <button
+            type="button"
+            onClick={() => setDownloadManagerOpen(true)}
+            className="w-full glass px-3.5 py-2.5 rounded-2xl card-shadow border border-emerald-500/25 text-right space-y-1.5 active:scale-[0.99] transition-transform"
+          >
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-black text-slate-800 dark:text-slate-100 truncate">
+                {bulkDownload.status === 'running'
+                  ? `جارٍ تحميل ${bulkReciter.shortName}...`
+                  : `تحميل ${bulkReciter.shortName} متوقف مؤقتًا`}
+              </span>
+              <span className="font-bold text-primary dark:text-emerald-400 shrink-0">
+                {bulkDownload.completedCount} / {bulkDownload.totalCount} ({bulkPct}%)
+              </span>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+              <div
+                className="h-full bg-primary dark:bg-emerald-400 transition-[width] duration-200"
+                style={{ width: `${bulkPct}%` }}
+              />
+            </div>
+          </button>
+        )}
       </div>
 
       <div className="overflow-x-clip">

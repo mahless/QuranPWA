@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import {
+  AudioFormat,
   AudioQuality,
   AyahTiming,
   DEFAULT_AUDIO_QUALITY,
@@ -15,9 +16,41 @@ import {
   normalizeAudioQuality,
 } from '../utils/quranAudioUtils';
 import {
+  BulkDownloadScope,
+  BulkDownloadStatus,
+} from '../utils/bulkDownloadUtils';
+import {
   DownloadedSurahRecord,
   loadDownloadedMetadata,
 } from '../services/quranAudioOffline';
+
+export interface BulkDownloadState {
+  status: BulkDownloadStatus;
+  reciterId: ReciterId | null;
+  scope: BulkDownloadScope | null;
+  format: AudioFormat | null;
+  targetSurahIds: number[];
+  completedCount: number;
+  totalCount: number;
+  failedSurahIds: number[];
+  currentSurahId: number | null;
+  currentSurahProgress: number;
+  error: string | null;
+}
+
+export const INITIAL_BULK_DOWNLOAD_STATE: BulkDownloadState = {
+  status: 'idle',
+  reciterId: null,
+  scope: null,
+  format: null,
+  targetSurahIds: [],
+  completedCount: 0,
+  totalCount: 0,
+  failedSurahIds: [],
+  currentSurahId: null,
+  currentSurahProgress: 0,
+  error: null,
+};
 
 interface AudioState {
   // Persisted preferences
@@ -43,6 +76,8 @@ interface AudioState {
   // Modals & layout
   isReciterModalOpen: boolean;
   isOptionsModalOpen: boolean;
+  isDownloadManagerOpen: boolean;
+  surahDownloadModalId: number | null;
   isPlayerCollapsed: boolean;
 
   // Repeat for memorization
@@ -60,6 +95,7 @@ interface AudioState {
   downloadingKey: string | null;
   downloadProgress: number;
   downloadError: string | null;
+  bulkDownload: BulkDownloadState;
 
   // State setters
   setReciterId: (id: ReciterId) => void;
@@ -68,7 +104,10 @@ interface AudioState {
   setAudioQuality: (quality: AudioQuality) => void;
   setReciterModalOpen: (open: boolean) => void;
   setOptionsModalOpen: (open: boolean) => void;
+  setDownloadManagerOpen: (open: boolean) => void;
+  setSurahDownloadModalId: (surahId: number | null) => void;
   setPlayerCollapsed: (collapsed: boolean) => void;
+  patchBulkDownload: (partial: Partial<BulkDownloadState>) => void;
   patchPlayback: (
     partial: Partial<
       Omit<
@@ -79,7 +118,10 @@ interface AudioState {
         | 'setAudioQuality'
         | 'setReciterModalOpen'
         | 'setOptionsModalOpen'
+        | 'setDownloadManagerOpen'
+        | 'setSurahDownloadModalId'
         | 'setPlayerCollapsed'
+        | 'patchBulkDownload'
         | 'patchPlayback'
         | 'resetPlayback'
       >
@@ -111,6 +153,8 @@ export const useAudioStore = create<AudioState>()(
 
       isReciterModalOpen: false,
       isOptionsModalOpen: false,
+      isDownloadManagerOpen: false,
+      surahDownloadModalId: null,
       isPlayerCollapsed: false,
 
       repeatMode: 'none',
@@ -125,6 +169,7 @@ export const useAudioStore = create<AudioState>()(
       downloadingKey: null,
       downloadProgress: 0,
       downloadError: null,
+      bulkDownload: { ...INITIAL_BULK_DOWNLOAD_STATE },
 
       setReciterId: (reciterId) => set({ reciterId }),
       setFollowRecitation: (followRecitation) => set({ followRecitation }),
@@ -132,7 +177,11 @@ export const useAudioStore = create<AudioState>()(
       setAudioQuality: (quality) => set({ audioQuality: normalizeAudioQuality(quality) }),
       setReciterModalOpen: (isReciterModalOpen) => set({ isReciterModalOpen }),
       setOptionsModalOpen: (isOptionsModalOpen) => set({ isOptionsModalOpen }),
+      setDownloadManagerOpen: (isDownloadManagerOpen) => set({ isDownloadManagerOpen }),
+      setSurahDownloadModalId: (surahDownloadModalId) => set({ surahDownloadModalId }),
       setPlayerCollapsed: (isPlayerCollapsed) => set({ isPlayerCollapsed }),
+      patchBulkDownload: (partial) =>
+        set((state) => ({ bulkDownload: { ...state.bulkDownload, ...partial } })),
       patchPlayback: (partial) => set((state) => ({ ...state, ...partial })),
       resetPlayback: () =>
         set({

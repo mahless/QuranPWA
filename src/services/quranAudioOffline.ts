@@ -344,6 +344,40 @@ export async function removeDownloadedSurah(
   return { ...current };
 }
 
+export async function removeDownloadedReciter(
+  reciterId: ReciterId
+): Promise<Record<string, DownloadedSurahRecord>> {
+  const current = loadDownloadedMetadata();
+  const matching = Object.values(current).filter((record) => record.reciterId === reciterId);
+
+  if (matching.length === 0) return { ...current };
+
+  if (isAudioCacheSupported()) {
+    try {
+      const cache = await window.caches.open(AUDIO_OFFLINE_CACHE_NAME);
+      const reciter = getReciterById(reciterId);
+      const urls = new Set<string>();
+      for (const record of matching) {
+        urls.add(record.audioUrl);
+        if (record.timingUrl) urls.add(record.timingUrl);
+        urls.add(buildSurahAudioUrl(reciter, record.surahId, 'opus'));
+        urls.add(buildSurahAudioUrl(reciter, record.surahId, 'mp3'));
+        urls.add(buildAyatTimingUrl(reciter, record.surahId));
+        urls.add(buildLegacyAyatTimingUrlV3(reciter, record.surahId));
+      }
+      await Promise.all([...urls].map((u) => cache.delete(u)));
+    } catch {
+      // Ignore cache delete errors
+    }
+  }
+
+  for (const record of matching) {
+    delete current[record.key];
+  }
+  saveDownloadedMetadata(current);
+  return { ...current };
+}
+
 export async function clearAllDownloadedSurahs(): Promise<void> {
   if (isAudioCacheSupported()) {
     try {
@@ -353,4 +387,37 @@ export async function clearAllDownloadedSurahs(): Promise<void> {
     }
   }
   saveDownloadedMetadata({});
+}
+
+const audioSizeCache = new Map<string, number>();
+
+export async function estimateSurahAudioBytes(
+  reciterId: ReciterId,
+  surahId: number,
+  format: AudioFormat
+): Promise<number | null> {
+  const cacheKey = `${reciterId}:${surahId}:${format}`;
+  const cached = audioSizeCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return null;
+
+  const reciter = getReciterById(reciterId);
+  const url = buildSurahAudioUrl(reciter, surahId, format);
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await fetch(url, { method: 'HEAD', signal: controller.signal });
+    if (!response.ok) return null;
+    const len = Number(response.headers.get('content-length') || 0);
+    if (Number.isFinite(len) && len > 0) {
+      audioSizeCache.set(cacheKey, len);
+      return len;
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
 }

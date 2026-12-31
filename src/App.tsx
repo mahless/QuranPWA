@@ -17,6 +17,8 @@ import { isReadingRoute } from './utils/wakeLockUtils';
 import QuranAudioPlayer from './components/QuranAudioPlayer';
 import ReciterPickerModal from './components/ReciterPickerModal';
 import AudioOptionsModal from './components/AudioOptionsModal';
+import SurahDownloadModal from './components/SurahDownloadModal';
+import DownloadsManagerModal from './components/DownloadsManagerModal';
 import { useAudioStore } from './store/useAudioStore';
 
 let devReloadScheduled = false;
@@ -404,6 +406,8 @@ function AppContent() {
       <QuranAudioPlayer />
       <ReciterPickerModal />
       <AudioOptionsModal />
+      <SurahDownloadModal />
+      <DownloadsManagerModal />
       <BottomNav />
 
       {/* Bottom safe area background (to ensure area below nav is solid) */}

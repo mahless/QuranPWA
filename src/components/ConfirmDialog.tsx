@@ -1,6 +1,6 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertTriangle, Trash2 } from 'lucide-react';
+import { AlertTriangle, Download, Trash2 } from 'lucide-react';
 import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { useScrollLock } from '../hooks/useScrollLock';
 
@@ -11,7 +11,7 @@ export interface ConfirmDialogProps {
   description: string;
   confirmLabel?: string;
   cancelLabel?: string;
-  variant?: 'danger' | 'warning';
+  variant?: 'danger' | 'warning' | 'primary';
   isConfirming?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -35,6 +35,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   useScrollLock(isOpen);
 
   const isDanger = variant === 'danger';
+  const isPrimary = variant === 'primary';
 
   return (
     <AnimatePresence>
@@ -68,10 +69,18 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
               className={`w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-4 ${
                 isDanger
                   ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
-                  : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                  : isPrimary
+                    ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                    : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
               }`}
             >
-              {isDanger ? <Trash2 size={26} /> : <AlertTriangle size={26} />}
+              {isDanger ? (
+                <Trash2 size={26} />
+              ) : isPrimary ? (
+                <Download size={26} />
+              ) : (
+                <AlertTriangle size={26} />
+              )}
             </div>
 
             <h3
@@ -104,7 +113,9 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                 className={`flex-1 py-3 rounded-2xl text-white font-bold text-sm shadow-lg active:scale-95 transition-all disabled:opacity-60 ${
                   isDanger
                     ? 'bg-rose-500 hover:bg-rose-600 shadow-rose-500/20'
-                    : 'bg-amber-600 hover:bg-amber-700 shadow-amber-500/20'
+                    : isPrimary
+                      ? 'bg-primary dark:bg-emerald-500 hover:opacity-95 shadow-emerald-500/20'
+                      : 'bg-amber-600 hover:bg-amber-700 shadow-amber-500/20'
                 }`}
               >
                 {isConfirming ? 'جارٍ التنفيذ...' : confirmLabel}
