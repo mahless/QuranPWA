@@ -8,6 +8,7 @@ import {
   buildLegacyAyatTimingUrlV3,
   buildSurahAudioUrl,
   getReciterById,
+  isTimingUrlExactMatch,
   parseAyatTimings,
 } from '../utils/quranAudioUtils';
 
@@ -119,8 +120,11 @@ export async function getCachedAyatTimings(
   try {
     const cache = await window.caches.open(AUDIO_OFFLINE_CACHE_NAME);
     for (const url of urls) {
-      const match = await cache.match(url, { ignoreVary: true, ignoreSearch: true });
+      // Never pass ignoreSearch:true here — v3 timing URLs distinguish surah & reciter
+      // exclusively via query parameters (?surah=X&read=Y).
+      const match = await cache.match(url, { ignoreVary: true });
       if (!match) continue;
+      if (match.url && !isTimingUrlExactMatch(match.url, url)) continue;
       try {
         const data = await match.json();
         const parsed = parseAyatTimings(data);

@@ -322,6 +322,118 @@ export function resolveSeekTimeForAyah(
   return Math.max(0, target.start_time / 1000);
 }
 
+export interface SeekResolution {
+  found: boolean;
+  seconds: number;
+  effectiveAyah: number;
+}
+
+/**
+ * Resolves a seek target honestly: if the requested ayah (> 1) is missing from timings
+ * (or timings are empty), reports `found: false` with `effectiveAyah: 1` at `0s` so the UI
+ * never highlights a requested verse while reciting from the beginning of the surah.
+ */
+export function resolveSeekResult(
+  timings: readonly AyahTiming[],
+  ayahNumber: number
+): SeekResolution {
+  if (!Number.isFinite(ayahNumber) || ayahNumber <= 1) {
+    return { found: true, seconds: 0, effectiveAyah: 1 };
+  }
+  const normalized = Math.floor(ayahNumber);
+  const target = timings.find((t) => t.ayah === normalized);
+  if (!target) {
+    return { found: false, seconds: 0, effectiveAyah: 1 };
+  }
+  return {
+    found: true,
+    seconds: Math.max(0, target.start_time / 1000),
+    effectiveAyah: normalized,
+  };
+}
+
+export type TimeUpdateSeekDecision = 'accept' | 'ignore' | 'retry';
+
+/**
+ * Guards `timeupdate` events while a programmatic ayah seek is settling so premature `0:00`
+ * events never overwrite the active verse highlight and dropped seeks can be retried.
+ */
+export function shouldAcceptTimeUpdateDuringSeek(input: {
+  currentTimeSec: number;
+  isSeeking: boolean;
+  pendingSeekActive: boolean;
+  pendingSeekTargetSec: number;
+  retriesUsed: number;
+  maxRetries: number;
+  toleranceSec?: number;
+}): TimeUpdateSeekDecision {
+  const {
+    currentTimeSec,
+    isSeeking,
+    pendingSeekActive,
+    pendingSeekTargetSec,
+    retriesUsed,
+    maxRetries,
+    toleranceSec = 2,
+  } = input;
+
+  if (isSeeking) return 'ignore';
+  if (!pendingSeekActive) return 'accept';
+
+  const safeCurrent = Number.isFinite(currentTimeSec) ? currentTimeSec : 0;
+  const diff = Math.abs(safeCurrent - pendingSeekTargetSec);
+  if (diff <= toleranceSec) {
+    return 'accept';
+  }
+  if (retriesUsed < maxRetries) {
+    return 'retry';
+  }
+  return 'accept';
+}
+
+/**
+ * Chooses the safest resume timestamp when falling back from Opus to MP3 on error.
+ * Avoids resetting to `0` when an error fires mid-seek before `audio.currentTime` updates.
+ */
+export function resolveFallbackResumeSeconds(input: {
+  audioCurrentTime: number;
+  pendingSeekTargetSec: number | null;
+  stateCurrentTime: number;
+}): number {
+  const { audioCurrentTime, pendingSeekTargetSec, stateCurrentTime } = input;
+  if (pendingSeekTargetSec !== null && Number.isFinite(pendingSeekTargetSec) && pendingSeekTargetSec > 0) {
+    return pendingSeekTargetSec;
+  }
+  if (Number.isFinite(audioCurrentTime) && audioCurrentTime > 0) {
+    return audioCurrentTime;
+  }
+  if (Number.isFinite(stateCurrentTime) && stateCurrentTime > 0) {
+    return stateCurrentTime;
+  }
+  return 0;
+}
+
+/**
+ * Ensures a cached ayah-timing response URL strictly matches the requested surah and reciter
+ * (including query parameters such as `?surah=8&read=112` on MP3Quran v3 URLs).
+ */
+export function isTimingUrlExactMatch(cachedUrl: string, expectedUrl: string): boolean {
+  if (!cachedUrl || !expectedUrl) return false;
+  if (cachedUrl === expectedUrl) return true;
+  try {
+    const a = new URL(cachedUrl);
+    const b = new URL(expectedUrl);
+    if (a.origin !== b.origin || a.pathname !== b.pathname) return false;
+    const surahA = a.searchParams.get('surah');
+    const surahB = b.searchParams.get('surah');
+    const readA = a.searchParams.get('read');
+    const readB = b.searchParams.get('read');
+    return surahA === surahB && readA === readB;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Checks whether playback has reached or passed the end boundary of a range (e.g. Wird).
  */

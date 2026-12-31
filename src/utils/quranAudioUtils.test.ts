@@ -16,12 +16,16 @@ import {
   getPrevAyahTarget,
   getReciterById,
   isPastRangeEnd,
+  isTimingUrlExactMatch,
   normalizeAudioQuality,
   normalizeRepeatRange,
   parseAyatTimings,
   resolveActiveAyahFromTime,
   resolveEffectiveAudioFormat,
+  resolveFallbackResumeSeconds,
+  resolveSeekResult,
   resolveSeekTimeForAyah,
+  shouldAcceptTimeUpdateDuringSeek,
 } from './quranAudioUtils';
 
 test('RECITERS contains all 6 curated reciters with unique IDs, readIds, and v4Codes', () => {
@@ -291,3 +295,114 @@ test('formatSleepCountdown, buildDownloadedAudioKey, and formatBytesArabic forma
   assert.equal(formatBytesArabic(2.4 * 1024 * 1024), '2.4 م.ب');
   assert.equal(formatBytesArabic(18.6 * 1024 * 1024), '19 م.ب');
 });
+
+test('resolveSeekResult reports missing ayahs honestly instead of highlighting wrong verse at 0s', () => {
+  const timings = [
+    { ayah: 0, start_time: 0, end_time: 4000 },
+    { ayah: 1, start_time: 4500, end_time: 9000 },
+    { ayah: 16, start_time: 280745, end_time: 312390 },
+  ];
+  assert.deepEqual(resolveSeekResult(timings, 1), { found: true, seconds: 0, effectiveAyah: 1 });
+  assert.deepEqual(resolveSeekResult(timings, 16), { found: true, seconds: 280.745, effectiveAyah: 16 });
+  assert.deepEqual(resolveSeekResult(timings, 99), { found: false, seconds: 0, effectiveAyah: 1 });
+  assert.deepEqual(resolveSeekResult([], 16), { found: false, seconds: 0, effectiveAyah: 1 });
+});
+
+test('shouldAcceptTimeUpdateDuringSeek guards seeking state and retries dropped seeks', () => {
+  assert.equal(
+    shouldAcceptTimeUpdateDuringSeek({
+      currentTimeSec: 0,
+      isSeeking: true,
+      pendingSeekActive: true,
+      pendingSeekTargetSec: 280.745,
+      retriesUsed: 0,
+      maxRetries: 3,
+    }),
+    'ignore'
+  );
+  assert.equal(
+    shouldAcceptTimeUpdateDuringSeek({
+      currentTimeSec: 0.2,
+      isSeeking: false,
+      pendingSeekActive: true,
+      pendingSeekTargetSec: 280.745,
+      retriesUsed: 0,
+      maxRetries: 3,
+    }),
+    'retry'
+  );
+  assert.equal(
+    shouldAcceptTimeUpdateDuringSeek({
+      currentTimeSec: 281.5,
+      isSeeking: false,
+      pendingSeekActive: true,
+      pendingSeekTargetSec: 280.745,
+      retriesUsed: 1,
+      maxRetries: 3,
+    }),
+    'accept'
+  );
+  assert.equal(
+    shouldAcceptTimeUpdateDuringSeek({
+      currentTimeSec: 0.2,
+      isSeeking: false,
+      pendingSeekActive: true,
+      pendingSeekTargetSec: 280.745,
+      retriesUsed: 3,
+      maxRetries: 3,
+    }),
+    'accept'
+  );
+});
+
+test('resolveFallbackResumeSeconds preserves pending seek target on Opus-to-MP3 error fallback', () => {
+  assert.equal(
+    resolveFallbackResumeSeconds({
+      audioCurrentTime: 0,
+      pendingSeekTargetSec: 280.745,
+      stateCurrentTime: 280.745,
+    }),
+    280.745
+  );
+  assert.equal(
+    resolveFallbackResumeSeconds({
+      audioCurrentTime: 42.5,
+      pendingSeekTargetSec: null,
+      stateCurrentTime: 42.0,
+    }),
+    42.5
+  );
+  assert.equal(
+    resolveFallbackResumeSeconds({
+      audioCurrentTime: 0,
+      pendingSeekTargetSec: null,
+      stateCurrentTime: 19.3,
+    }),
+    19.3
+  );
+  assert.equal(
+    resolveFallbackResumeSeconds({
+      audioCurrentTime: 0,
+      pendingSeekTargetSec: null,
+      stateCurrentTime: 0,
+    }),
+    0
+  );
+});
+
+test('isTimingUrlExactMatch prevents cross-surah and cross-reciter v3 cache collisions', () => {
+  const s8Minshawi = 'https://www.mp3quran.net/api/v3/ayat_timing?surah=8&read=112';
+  const s8Badr = 'https://www.mp3quran.net/api/v3/ayat_timing?surah=8&read=254';
+  const s78Badr = 'https://www.mp3quran.net/api/v3/ayat_timing?surah=78&read=254';
+  const s8MinshawiReordered = 'https://www.mp3quran.net/api/v3/ayat_timing?read=112&surah=8';
+  const v4S8 = 'https://api.mp3quran.net/v4/recitations/muhammad-minshawi/r1/surahs/8/ayah-timings';
+  const v4S78 = 'https://api.mp3quran.net/v4/recitations/muhammad-minshawi/r1/surahs/78/ayah-timings';
+
+  assert.equal(isTimingUrlExactMatch(s8Minshawi, s8Minshawi), true);
+  assert.equal(isTimingUrlExactMatch(s8MinshawiReordered, s8Minshawi), true);
+  assert.equal(isTimingUrlExactMatch(s78Badr, s8Minshawi), false);
+  assert.equal(isTimingUrlExactMatch(s8Badr, s8Minshawi), false);
+  assert.equal(isTimingUrlExactMatch(v4S8, v4S8), true);
+  assert.equal(isTimingUrlExactMatch(v4S78, v4S8), false);
+});
+

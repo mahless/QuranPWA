@@ -25,7 +25,10 @@ import {
   parseAyatTimings,
   resolveActiveAyahFromTime,
   resolveEffectiveAudioFormat,
+  resolveFallbackResumeSeconds,
+  resolveSeekResult,
   resolveSeekTimeForAyah,
+  shouldAcceptTimeUpdateDuringSeek,
 } from '../utils/quranAudioUtils';
 import {
   clearAllDownloadedSurahs,
@@ -149,6 +152,168 @@ class QuranAudioController {
   private shouldShowLoadingOnLoad = true;
   private activeFormat: AudioFormat = 'mp3';
   private fallbackAttemptedForToken: number | null = null;
+  private pendingSeek: {
+    token: number;
+    targetSec: number;
+    targetAyah: number;
+    retries: number;
+    maxRetries: number;
+  } | null = null;
+  private pendingSeekCleanup: (() => void) | null = null;
+
+  private clearPendingSeek() {
+    if (this.pendingSeekCleanup) {
+      this.pendingSeekCleanup();
+      this.pendingSeekCleanup = null;
+    }
+    this.pendingSeek = null;
+  }
+
+  private tryAssignCurrentTime(audio: HTMLAudioElement, targetSec: number): boolean {
+    const safeTarget =
+      Number.isFinite(audio.duration) && audio.duration > 0
+        ? Math.max(0, Math.min(targetSec, Math.max(0, audio.duration - 0.1)))
+        : Math.max(0, targetSec);
+    try {
+      audio.currentTime = safeTarget;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private applySeekWhenReady(
+    audio: HTMLAudioElement,
+    targetSec: number,
+    targetAyah: number,
+    token: number,
+    autoPlay: boolean,
+    awaitFreshMetadata: boolean
+  ): void {
+    this.clearPendingSeek();
+
+    const safeTarget = Math.max(0, targetSec);
+    this.pendingSeek = {
+      token,
+      targetSec: safeTarget,
+      targetAyah,
+      retries: 0,
+      maxRetries: 3,
+    };
+
+    let playStarted = false;
+    let appliedAtLeastOnce = false;
+
+    const cleanup = () => {
+      audio.removeEventListener('loadedmetadata', onLoadedMetadata);
+      audio.removeEventListener('canplay', onVerify);
+      audio.removeEventListener('playing', onVerify);
+      audio.removeEventListener('seeked', onVerify);
+      if (this.pendingSeekCleanup === cleanup) {
+        this.pendingSeekCleanup = null;
+      }
+    };
+    this.pendingSeekCleanup = cleanup;
+
+    const syncHonestAyahFromAudio = () => {
+      const latest = useAudioStore.getState();
+      const actualSec = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+      const actualAyah =
+        latest.timings.length > 0
+          ? resolveActiveAyahFromTime(latest.timings, actualSec * 1000)
+          : latest.currentAyah;
+      if (actualAyah !== null) {
+        this.lastTrackedAyah = actualAyah;
+      }
+      latest.patchPlayback({
+        currentTime: actualSec,
+        ...(actualAyah !== null ? { currentAyah: actualAyah } : {}),
+      });
+      this.updateMediaMetadata();
+    };
+
+    const startPlayIfNeeded = () => {
+      if (!autoPlay || playStarted || this.activeLoadToken !== token) return;
+      playStarted = true;
+      void audio.play().catch(() => {
+        if (this.activeLoadToken === token) {
+          useAudioStore.getState().patchPlayback({ isPlaying: false, isLoading: false });
+        }
+      });
+    };
+
+    const applySeek = () => {
+      if (this.activeLoadToken !== token || !this.pendingSeek || this.pendingSeek.token !== token) {
+        return;
+      }
+      const assigned = this.tryAssignCurrentTime(audio, safeTarget);
+      appliedAtLeastOnce = assigned || appliedAtLeastOnce;
+      audio.playbackRate = useAudioStore.getState().playbackRate;
+      const effectiveTarget =
+        Number.isFinite(audio.duration) && audio.duration > 0
+          ? Math.max(0, Math.min(safeTarget, Math.max(0, audio.duration - 0.1)))
+          : safeTarget;
+      this.pendingSeek.targetSec = effectiveTarget;
+      useAudioStore.getState().patchPlayback({
+        currentAyah: targetAyah,
+        currentTime: effectiveTarget,
+      });
+      this.lastTrackedAyah = targetAyah;
+      this.updateMediaMetadata();
+      if (autoPlay) {
+        startPlayIfNeeded();
+      } else {
+        useAudioStore.getState().patchPlayback({ isLoading: false });
+      }
+    };
+
+    const onLoadedMetadata = () => {
+      if (this.activeLoadToken !== token) {
+        this.clearPendingSeek();
+        return;
+      }
+      applySeek();
+    };
+
+    const onVerify = () => {
+      if (this.activeLoadToken !== token || !this.pendingSeek || this.pendingSeek.token !== token) {
+        cleanup();
+        return;
+      }
+      if (audio.readyState < 1) return;
+      if (!appliedAtLeastOnce) {
+        applySeek();
+        return;
+      }
+      if (audio.seeking) return;
+
+      const actualSec = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+      const diff = Math.abs(actualSec - this.pendingSeek.targetSec);
+      if (diff <= 2) {
+        this.clearPendingSeek();
+        syncHonestAyahFromAudio();
+        return;
+      }
+      if (this.pendingSeek.retries < this.pendingSeek.maxRetries) {
+        this.pendingSeek.retries += 1;
+        this.tryAssignCurrentTime(audio, this.pendingSeek.targetSec);
+        return;
+      }
+      // Exhausted retries: stay honest with the actual decoded audio position
+      this.clearPendingSeek();
+      syncHonestAyahFromAudio();
+    };
+
+    audio.addEventListener('loadedmetadata', onLoadedMetadata, { once: true });
+    audio.addEventListener('canplay', onVerify);
+    audio.addEventListener('playing', onVerify);
+    audio.addEventListener('seeked', onVerify);
+
+    if (!awaitFreshMetadata && audio.readyState >= 1) {
+      audio.removeEventListener('loadedmetadata', onLoadedMetadata);
+      applySeek();
+    }
+  }
 
   private revokeActiveBlobUrl() {
     if (this.activeBlobUrl) {
@@ -223,6 +388,31 @@ class QuranAudioController {
 
       const currentTime = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
       const currentTimeMs = currentTime * 1000;
+
+      const activePendingSeek =
+        this.pendingSeek && this.pendingSeek.token === this.activeLoadToken
+          ? this.pendingSeek
+          : null;
+      const seekDecision = shouldAcceptTimeUpdateDuringSeek({
+        currentTimeSec: currentTime,
+        isSeeking: audio.seeking,
+        pendingSeekActive: Boolean(activePendingSeek),
+        pendingSeekTargetSec: activePendingSeek?.targetSec ?? 0,
+        retriesUsed: activePendingSeek?.retries ?? 0,
+        maxRetries: activePendingSeek?.maxRetries ?? 0,
+      });
+
+      if (seekDecision === 'ignore') {
+        return;
+      }
+      if (seekDecision === 'retry' && activePendingSeek) {
+        activePendingSeek.retries += 1;
+        this.tryAssignCurrentTime(audio, activePendingSeek.targetSec);
+        return;
+      }
+      if (activePendingSeek) {
+        this.clearPendingSeek();
+      }
 
       // 1. Evaluate Repeat for Memorization (ayah / range)
       if (
@@ -378,10 +568,23 @@ class QuranAudioController {
         (typeof navigator === 'undefined' || navigator.onLine);
 
       if (canFallbackToMp3 && state.currentSurahId !== null) {
-        this.fallbackAttemptedForToken = this.activeLoadToken;
+        const token = this.activeLoadToken;
+        this.fallbackAttemptedForToken = token;
         const reciter = getReciterById(state.reciterId);
         const mp3Url = buildSurahAudioUrl(reciter, state.currentSurahId, 'mp3');
-        const resumeAt = Number.isFinite(audio.currentTime) ? audio.currentTime : state.currentTime;
+        const pendingTargetSec =
+          this.pendingSeek && this.pendingSeek.token === token
+            ? this.pendingSeek.targetSec
+            : null;
+        const resumeAt = resolveFallbackResumeSeconds({
+          audioCurrentTime: audio.currentTime,
+          pendingSeekTargetSec: pendingTargetSec,
+          stateCurrentTime: state.currentTime,
+        });
+        const resumeAyah =
+          this.pendingSeek && this.pendingSeek.token === token
+            ? this.pendingSeek.targetAyah
+            : Math.max(1, state.currentAyah ?? 1);
         const shouldResume = state.isPlaying || this.shouldShowLoadingOnLoad;
         this.activeFormat = 'mp3';
         this.activeSourceKey = `${buildDownloadedAudioKey(state.reciterId, state.currentSurahId)}:mp3`;
@@ -389,16 +592,8 @@ class QuranAudioController {
         audio.playbackRate = state.playbackRate;
         audio.load();
         if (resumeAt > 0) {
-          const restore = () => {
-            try {
-              audio.currentTime = resumeAt;
-            } catch {
-              // Ignore seek errors
-            }
-          };
-          audio.addEventListener('loadedmetadata', restore, { once: true });
-        }
-        if (shouldResume) {
+          this.applySeekWhenReady(audio, resumeAt, resumeAyah, token, shouldResume, true);
+        } else if (shouldResume) {
           void audio.play().catch(() => {
             useAudioStore.getState().patchPlayback({ isPlaying: false, isLoading: false });
           });
@@ -519,8 +714,9 @@ class QuranAudioController {
     const baseKey = buildDownloadedAudioKey(reciterId, surahId);
     const sourceKey = `${baseKey}:${preferredFormat}`;
 
+    this.clearPendingSeek();
     this.lastRangeStopKey = null;
-    this.lastTrackedAyah = startAyah === 1 ? 0 : startAyah;
+    this.lastTrackedAyah = startAyah === 1 ? 0 : null;
 
     // Reset range repeat if switching surah
     const isSurahChanged = store.currentSurahId !== null && store.currentSurahId !== surahId;
@@ -542,24 +738,17 @@ class QuranAudioController {
       ...(options.reciterId ? { reciterId: options.reciterId } : {}),
     });
 
-    // Fast path: same surah & reciter already loaded -> seek directly
+    // Fast path: same surah & reciter already loaded -> seek directly & reliably
     if (isSameSource && store.timings.length > 0) {
-      const targetSec = resolveSeekTimeForAyah(store.timings, startAyah);
-      audio.currentTime = targetSec;
-      audio.playbackRate = useAudioStore.getState().playbackRate;
-      store.patchPlayback({
-        currentAyah: startAyah,
-        currentTime: targetSec,
-      });
-      this.lastTrackedAyah = startAyah;
-      this.updateMediaMetadata();
-      if (autoPlay) {
-        try {
-          await audio.play();
-        } catch {
-          store.patchPlayback({ isPlaying: false, isLoading: false });
-        }
-      }
+      const seekResult = resolveSeekResult(store.timings, startAyah);
+      this.applySeekWhenReady(
+        audio,
+        seekResult.seconds,
+        seekResult.effectiveAyah,
+        token,
+        autoPlay,
+        false
+      );
       return;
     }
 
@@ -637,7 +826,7 @@ class QuranAudioController {
       reciterId: resolvedReciterId,
       isLoading: autoPlay,
       isPlayingFromOfflineCache: Boolean(cachedAudio),
-      currentAyah: startAyah,
+      currentAyah: startAyah > 1 ? null : 1,
       currentTime: 0,
       duration: 0,
       timings: [],
@@ -649,6 +838,15 @@ class QuranAudioController {
     audio.playbackRate = useAudioStore.getState().playbackRate;
     audio.load();
 
+    // Track whether the NEW source has already fired loadedmetadata while timings are fetching
+    let metadataSeenForNewLoad = false;
+    const onNewMetadata = () => {
+      if (this.activeLoadToken === token) {
+        metadataSeenForNewLoad = true;
+      }
+    };
+    audio.addEventListener('loadedmetadata', onNewMetadata, { once: true });
+
     let playPromise: Promise<void> | null = null;
     if (autoPlay && startAyah <= 1) {
       playPromise = audio.play().catch(() => {
@@ -659,6 +857,7 @@ class QuranAudioController {
     }
 
     const timings = await fetchAyatTimings(resolvedReciter.id, surahId);
+    audio.removeEventListener('loadedmetadata', onNewMetadata);
     if (this.activeLoadToken !== token) return;
 
     useAudioStore.getState().patchPlayback({
@@ -666,21 +865,25 @@ class QuranAudioController {
       timingsAvailable: timings.length > 0,
     });
 
-    if (startAyah > 1 && timings.length > 0) {
-      const seekSec = resolveSeekTimeForAyah(timings, startAyah);
-      const applySeekAndPlay = () => {
-        if (this.activeLoadToken !== token) return;
-        try {
-          audio.currentTime = seekSec;
-        } catch {
-          // Ignore seek errors before readyState
-        }
-        audio.playbackRate = useAudioStore.getState().playbackRate;
+    if (startAyah > 1) {
+      const seekResult = resolveSeekResult(timings, startAyah);
+      if (seekResult.found) {
+        this.applySeekWhenReady(
+          audio,
+          seekResult.seconds,
+          seekResult.effectiveAyah,
+          token,
+          autoPlay,
+          !metadataSeenForNewLoad
+        );
+      } else {
+        // Stay honest when timings are missing or don't contain the requested ayah:
+        // start at 0:00 and display ayah 1 instead of lying about reciting ayah N.
+        this.lastTrackedAyah = 1;
         useAudioStore.getState().patchPlayback({
-          currentAyah: startAyah,
-          currentTime: seekSec,
+          currentAyah: 1,
+          currentTime: 0,
         });
-        this.lastTrackedAyah = startAyah;
         this.updateMediaMetadata();
         if (autoPlay) {
           void audio.play().catch(() => {
@@ -691,19 +894,7 @@ class QuranAudioController {
         } else {
           useAudioStore.getState().patchPlayback({ isLoading: false });
         }
-      };
-
-      if (audio.readyState >= 1) {
-        applySeekAndPlay();
-      } else {
-        audio.addEventListener('loadedmetadata', applySeekAndPlay, { once: true });
       }
-    } else if (startAyah > 1 && autoPlay) {
-      void audio.play().catch(() => {
-        if (this.activeLoadToken === token) {
-          useAudioStore.getState().patchPlayback({ isPlaying: false, isLoading: false });
-        }
-      });
     } else if (playPromise) {
       await playPromise;
     }
@@ -756,6 +947,7 @@ class QuranAudioController {
   seekToSeconds(seconds: number): void {
     const audio = this.audio;
     if (!audio || !Number.isFinite(seconds)) return;
+    this.clearPendingSeek();
     const clamped = Math.max(
       0,
       Number.isFinite(audio.duration) ? Math.min(seconds, audio.duration) : seconds
@@ -1083,6 +1275,7 @@ class QuranAudioController {
 
   close(): void {
     this.activeLoadToken += 1;
+    this.clearPendingSeek();
     this.activeSourceKey = null;
     this.lastTrackedAyah = null;
     this.lastRangeStopKey = null;
