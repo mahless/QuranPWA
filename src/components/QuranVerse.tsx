@@ -10,6 +10,7 @@ interface QuranVerseProps {
   center?: boolean;
   clampToSixLines?: boolean;
   textRef?: React.Ref<HTMLSpanElement>;
+  highlightWords?: readonly string[];
 }
 
 /**
@@ -23,6 +24,7 @@ const QuranVerse = memo(({
   center = false,
   clampToSixLines,
   textRef,
+  highlightWords,
 }: QuranVerseProps) => {
   const spanLayoutClass =
     clampToSixLines === undefined
@@ -34,7 +36,7 @@ const QuranVerse = memo(({
   return (
     <div className={`${center ? 'quran-text-center' : 'quran-text'} my-2 select-none ${className}`} dir="rtl">
       <span ref={textRef} className={spanLayoutClass}>
-        <FormattedQuranText text={text} />
+        <FormattedQuranText text={text} highlightWords={highlightWords} />
         {number !== undefined && (
           <>
             {" "}

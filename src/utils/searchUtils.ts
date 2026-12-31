@@ -106,18 +106,26 @@ export const searchVerses = (
   verses: SearchableVerse[],
   query: string
 ): { queryWords: string[]; matches: MatchedVerse[]; totalCount: number } => {
+  const normalizedQuery = normalizeArabic(query);
   const queryWords = extractQueryWords(query);
   if (queryWords.length === 0) {
     return { queryWords, matches: [], totalCount: 0 };
   }
 
+  const isMultiWord = queryWords.length >= 2;
   const matches = verses
-    .map((v) => ({
-      ...v,
-      score: getMultiWordScore(v.normalizedText, queryWords),
-    }))
-    .filter((v) => v.score > 0)
-    .sort((a, b) => b.score - a.score);
+    .map((v) => {
+      const baseScore = getMultiWordScore(v.normalizedText, queryWords);
+      if (baseScore <= 0) return null;
+      // Boost verses that contain the exact contiguous phrase (e.g. "إن مع العسر يسرا")
+      const phraseBonus = isMultiWord && v.normalizedText.includes(normalizedQuery) ? 200 : 0;
+      return {
+        ...v,
+        score: baseScore + phraseBonus,
+      };
+    })
+    .filter((v): v is MatchedVerse => v !== null)
+    .sort((a, b) => b.score - a.score || a.s - b.s || a.v - b.v);
 
   return {
     queryWords,
@@ -125,6 +133,211 @@ export const searchVerses = (
     totalCount: matches.length,
   };
 };
+
+export type SearchTab =
+  | 'all'
+  | 'verses'
+  | 'hadiths'
+  | 'rulings'
+  | 'stories'
+  | 'azkar'
+  | 'ruqyah'
+  | 'prophet'
+  | 'tafsirs';
+
+export interface SurahRefMeta {
+  number: number;
+  name: string;
+  versesCount?: number;
+}
+
+export interface QuranReferenceMatch {
+  surahNumber: number;
+  surahName: string;
+  ayahNumber: number;
+  label?: string;
+}
+
+/** Converts Arabic-Indic (٠-٩) and Extended Arabic-Indic (۰-۹) digits to Western digits (0-9). */
+export const toWesternDigits = (value: string): string =>
+  value
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0));
+
+const FAMOUS_AYAH_ALIASES: Array<{
+  aliases: string[];
+  surahNumber: number;
+  ayahNumber: number;
+  label: string;
+}> = [
+  {
+    aliases: ['ايه الكرسي', 'الكرسي'],
+    surahNumber: 2,
+    ayahNumber: 255,
+    label: 'آية الكرسي',
+  },
+  {
+    aliases: ['اواخر البقره', 'خواتيم البقره', 'اواخر سوره البقره', 'خواتيم سوره البقره'],
+    surahNumber: 2,
+    ayahNumber: 285,
+    label: 'خواتيم سورة البقرة',
+  },
+  {
+    aliases: ['ايه الدين'],
+    surahNumber: 2,
+    ayahNumber: 282,
+    label: 'آية الدَّين',
+  },
+  {
+    aliases: ['ايه النور'],
+    surahNumber: 24,
+    ayahNumber: 35,
+    label: 'آية النور',
+  },
+];
+
+/**
+ * Parses direct Quran reference queries such as:
+ * - "8:16", "٨:١٦", "2:255"
+ * - "الأنفال 16", "سورة الكهف 10", "البقرة ٢٥٥"
+ * - Famous aliases: "آية الكرسي", "خواتيم البقرة", "آية النور"
+ */
+export function parseQuranReferenceQuery(
+  rawQuery: string,
+  surahs: readonly SurahRefMeta[]
+): QuranReferenceMatch | null {
+  const cleaned = toWesternDigits(rawQuery).trim();
+  if (!cleaned) return null;
+
+  // 1. Famous named ayah aliases
+  const norm = normalizeArabic(cleaned);
+  for (const alias of FAMOUS_AYAH_ALIASES) {
+    if (alias.aliases.includes(norm)) {
+      const surah = surahs.find((s) => s.number === alias.surahNumber);
+      if (surah) {
+        return {
+          surahNumber: surah.number,
+          surahName: surah.name,
+          ayahNumber: alias.ayahNumber,
+          label: alias.label,
+        };
+      }
+    }
+  }
+
+  // 2. Numeric reference: "8:16", "8 : 16", "8/16"
+  const numericMatch = /^(\d{1,3})\s*[:/]\s*(\d{1,3})$/.exec(cleaned);
+  if (numericMatch) {
+    const surahNum = parseInt(numericMatch[1], 10);
+    const ayahNum = parseInt(numericMatch[2], 10);
+    const surah = surahs.find((s) => s.number === surahNum);
+    if (!surah) return null;
+    const maxAyah = surah.versesCount ?? 286;
+    if (ayahNum < 1 || ayahNum > maxAyah) return null;
+    return {
+      surahNumber: surah.number,
+      surahName: surah.name,
+      ayahNumber: ayahNum,
+    };
+  }
+
+  // 3. Named surah + ayah number: "الأنفال 16", "سورة الانفال آية 16"
+  const namedMatch = /^(.*?)\s+(?:ايه|آية|آيه|اية)?\s*(\d{1,3})$/.exec(cleaned);
+  if (namedMatch) {
+    const rawName = namedMatch[1]
+      .replace(/^سورة\s+/u, '')
+      .replace(/^سوره\s+/u, '')
+      .trim();
+    const ayahNum = parseInt(namedMatch[2], 10);
+    const normName = normalizeArabic(rawName);
+    if (normName.length >= 2 && ayahNum >= 1) {
+      const bareName = normName.startsWith('ال') ? normName.slice(2) : normName;
+      const surah = surahs.find((s) => {
+        const sNorm = normalizeArabic(s.name);
+        const sBare = sNorm.startsWith('ال') ? sNorm.slice(2) : sNorm;
+        return sNorm === normName || sBare === bareName;
+      });
+      if (surah) {
+        const maxAyah = surah.versesCount ?? 286;
+        if (ayahNum <= maxAyah) {
+          return {
+            surahNumber: surah.number,
+            surahName: surah.name,
+            ayahNumber: ayahNum,
+          };
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+export interface HighlightToken {
+  text: string;
+  highlighted: boolean;
+}
+
+/**
+ * Splits Quranic text into whitespace-delimited tokens while marking whole matching words
+ * for subtle highlighting. Splitting strictly on spaces preserves Arabic ligatures,
+ * connected shaping, diacritics, and KFGQPC V3.0 glyph rendering intact.
+ */
+export function splitQuranTextWithHighlights(
+  text: string,
+  queryWords: readonly string[]
+): HighlightToken[] {
+  if (!text) return [];
+  const validWords = queryWords.filter((w) => w.length >= 2);
+  if (validWords.length === 0) {
+    return [{ text, highlighted: false }];
+  }
+
+  const parts = text.split(/(\s+)/);
+  const rawTokens: HighlightToken[] = [];
+
+  for (const part of parts) {
+    if (!part) continue;
+    if (/^\s+$/.test(part)) {
+      rawTokens.push({ text: part, highlighted: false });
+      continue;
+    }
+    const normalizedWord = normalizeArabic(part);
+    const isHit =
+      normalizedWord.length > 0 &&
+      validWords.some((qWord) => flexibleIncludes(normalizedWord, qWord));
+    rawTokens.push({ text: part, highlighted: isHit });
+  }
+
+  // Merge adjacent non-highlighted tokens to keep DOM minimal and shaping optimal
+  const merged: HighlightToken[] = [];
+  for (const tok of rawTokens) {
+    const prev = merged[merged.length - 1];
+    if (prev && !prev.highlighted && !tok.highlighted) {
+      prev.text += tok.text;
+    } else {
+      merged.push({ ...tok });
+    }
+  }
+  return merged;
+}
+
+export function addRecentSearch(
+  existing: readonly string[],
+  rawQuery: string,
+  maxItems = 6
+): string[] {
+  const trimmed = rawQuery.trim().replace(/\s+/g, ' ');
+  if (trimmed.length < 2) return [...existing];
+  const normNew = normalizeArabic(trimmed);
+  const filtered = existing.filter((item) => normalizeArabic(item) !== normNew);
+  return [trimmed, ...filtered].slice(0, maxItems);
+}
+
+export function removeRecentSearch(existing: readonly string[], target: string): string[] {
+  const normTarget = normalizeArabic(target);
+  return existing.filter((item) => normalizeArabic(item) !== normTarget);
+}
 
 export interface GlobalSearchInput {
   query: string;
@@ -272,5 +485,36 @@ export function searchGlobalContent(input: GlobalSearchInput) {
     prophet,
     tafsirs,
     hasResults,
+  };
+}
+
+export type GlobalSearchResults = ReturnType<typeof searchGlobalContent>;
+
+export function getSearchCategoryCounts(
+  globalResults: GlobalSearchResults,
+  verseCount: number,
+  hasReferenceMatch: boolean
+): Record<SearchTab, number> {
+  const versesAndSurahs = verseCount + globalResults.surahs.length + (hasReferenceMatch ? 1 : 0);
+  const all =
+    versesAndSurahs +
+    globalResults.hadiths.length +
+    globalResults.rulings.length +
+    globalResults.stories.length +
+    globalResults.azkar.length +
+    globalResults.ruqyah.length +
+    globalResults.prophet.length +
+    globalResults.tafsirs.length;
+
+  return {
+    all,
+    verses: versesAndSurahs,
+    hadiths: globalResults.hadiths.length,
+    rulings: globalResults.rulings.length,
+    stories: globalResults.stories.length,
+    azkar: globalResults.azkar.length,
+    ruqyah: globalResults.ruqyah.length,
+    prophet: globalResults.prophet.length,
+    tafsirs: globalResults.tafsirs.length,
   };
 }
