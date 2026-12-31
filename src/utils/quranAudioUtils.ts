@@ -435,6 +435,44 @@ export function isTimingUrlExactMatch(cachedUrl: string, expectedUrl: string): b
 }
 
 /**
+ * Validates that parsed timings structurally belong to the expected surah by verifying
+ * verse numbers stay within bounds (1..expectedVerseCount) and cover the full surah.
+ * Protects against stale, corrupted, or cross-surah timing payloads ever poisoning playback.
+ */
+export function isTimingsValidForSurah(
+  timings: readonly AyahTiming[],
+  expectedVerseCount: number
+): boolean {
+  if (!timings.length) return false;
+  if (!Number.isFinite(expectedVerseCount) || expectedVerseCount <= 0) return true;
+
+  const expected = Math.floor(expectedVerseCount);
+  const seen = new Set<number>();
+  let maxAyah = 0;
+
+  for (const entry of timings) {
+    if (!Number.isFinite(entry.ayah) || !Number.isFinite(entry.start_time) || !Number.isFinite(entry.end_time)) {
+      return false;
+    }
+    if (entry.ayah < 0 || entry.start_time < 0 || entry.end_time < entry.start_time) {
+      return false;
+    }
+    if (entry.ayah === 0) continue; // Basmalah
+    if (entry.ayah > expected) {
+      return false; // Definitely belongs to a longer surah
+    }
+    seen.add(entry.ayah);
+    if (entry.ayah > maxAyah) {
+      maxAyah = entry.ayah;
+    }
+  }
+
+  // Allow at most 1 merged/missing verse in legacy timing files while rejecting cross-surah payloads
+  const minRequired = expected <= 3 ? expected : expected - 1;
+  return maxAyah >= minRequired && seen.size >= minRequired;
+}
+
+/**
  * Checks whether playback has reached or passed the end boundary of a range (e.g. Wird).
  */
 export function isPastRangeEnd(

@@ -21,6 +21,7 @@ import {
   getPrevAyahTarget,
   getReciterById,
   isPastRangeEnd,
+  isTimingsValidForSurah,
   normalizeRepeatRange,
   parseAyatTimings,
   resolveActiveAyahFromTime,
@@ -90,10 +91,12 @@ async function fetchAyatTimings(
   const v4Url = buildAyatTimingUrl(reciter, surahId);
   const v3Url = buildLegacyAyatTimingUrlV3(reciter, surahId);
 
+  const expectedVerseCount = getSurahVerseCount(surahId);
+
   const promise = (async () => {
     try {
       // Try offline Cache API first so offline playback keeps exact ayah sync
-      const offlineTimings = await getCachedAyatTimings(reciterId, surahId);
+      const offlineTimings = await getCachedAyatTimings(reciterId, surahId, expectedVerseCount);
       if (offlineTimings && offlineTimings.length > 0) {
         timingCache.set(cacheKey, offlineTimings);
         return offlineTimings;
@@ -103,20 +106,17 @@ async function fetchAyatTimings(
         return [];
       }
 
-      // Primary: MP3Quran API v4 ayah timings
+      // Primary: MP3Quran API v4 ayah timings, fallback: legacy v3 timings
       let parsed: AyahTiming[] = [];
-      try {
-        parsed = await fetchTimingsJson(v4Url, 8000);
-      } catch {
-        parsed = [];
-      }
-
-      // Graceful fallback: legacy MP3Quran API v3 timings
-      if (parsed.length === 0) {
+      for (const url of [v4Url, v3Url]) {
         try {
-          parsed = await fetchTimingsJson(v3Url, 8000);
+          const candidate = await fetchTimingsJson(url, 8000);
+          if (candidate.length > 0 && isTimingsValidForSurah(candidate, expectedVerseCount)) {
+            parsed = candidate;
+            break;
+          }
         } catch {
-          parsed = [];
+          // Try next timing source
         }
       }
 

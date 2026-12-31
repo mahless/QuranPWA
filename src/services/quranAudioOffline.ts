@@ -1,3 +1,4 @@
+import surahsData from '../data/surahs.json';
 import {
   AUDIO_OFFLINE_CACHE_NAME,
   AudioFormat,
@@ -9,6 +10,7 @@ import {
   buildSurahAudioUrl,
   getReciterById,
   isTimingUrlExactMatch,
+  isTimingsValidForSurah,
   parseAyatTimings,
 } from '../utils/quranAudioUtils';
 
@@ -22,6 +24,14 @@ export interface DownloadedSurahRecord {
   timingUrl: string;
   /** Optional for backwards compatibility with legacy MP3 records downloaded before API v4 */
   format?: AudioFormat;
+}
+
+const surahsVerseCountMap = new Map<number, number>(
+  (surahsData as Array<{ number: number; versesCount: number }>).map((s) => [s.number, s.versesCount])
+);
+
+function getExpectedVerseCount(surahId: number): number {
+  return surahsVerseCountMap.get(surahId) ?? 0;
 }
 
 const METADATA_STORAGE_KEY = 'quran-audio-downloads-v1';
@@ -79,7 +89,7 @@ export async function getCachedSurahBlobUrl(
   try {
     const cache = await window.caches.open(AUDIO_OFFLINE_CACHE_NAME);
     for (const candidate of candidates) {
-      const match = await cache.match(candidate.url, { ignoreVary: true, ignoreSearch: true });
+      const match = await cache.match(candidate.url, { ignoreVary: true });
       if (match) {
         const rawBlob = await match.blob();
         if (rawBlob.size === 0) continue;
@@ -102,7 +112,8 @@ export async function getCachedSurahBlobUrl(
 
 export async function getCachedAyatTimings(
   reciterId: ReciterId,
-  surahId: number
+  surahId: number,
+  expectedVerseCount = 0
 ): Promise<AyahTiming[] | null> {
   if (!isAudioCacheSupported()) return null;
   const reciter = getReciterById(reciterId);
@@ -128,7 +139,9 @@ export async function getCachedAyatTimings(
       try {
         const data = await match.json();
         const parsed = parseAyatTimings(data);
-        if (parsed.length > 0) return parsed;
+        if (parsed.length > 0 && isTimingsValidForSurah(parsed, expectedVerseCount)) {
+          return parsed;
+        }
       } catch {
         // Ignore corrupt timing entry and try fallback URL
       }
@@ -158,7 +171,7 @@ export async function reconcileDownloadedRecords(): Promise<Record<string, Downl
           changed = true;
           return;
         }
-        const exists = await cache.match(record.audioUrl, { ignoreVary: true, ignoreSearch: true });
+        const exists = await cache.match(record.audioUrl, { ignoreVary: true });
         if (exists) {
           verified[key] = record;
         } else {
@@ -204,6 +217,7 @@ async function fetchAndCacheBestTimings(
   cache: Cache,
   reciterId: ReciterId,
   surahId: number,
+  expectedVerseCount = 0,
   signal?: AbortSignal
 ): Promise<string> {
   const reciter = getReciterById(reciterId);
@@ -216,7 +230,8 @@ async function fetchAndCacheBestTimings(
       if (!response.ok) continue;
       const cloned = response.clone();
       const data = await response.json();
-      if (parseAyatTimings(data).length > 0) {
+      const parsed = parseAyatTimings(data);
+      if (parsed.length > 0 && isTimingsValidForSurah(parsed, expectedVerseCount)) {
         await cache.put(url, cloned);
         return url;
       }
@@ -310,7 +325,13 @@ export async function downloadSurahForOffline(
   );
 
   // Cache v4 ayah timings (with v3 fallback) alongside audio for exact offline highlighting
-  const timingUrl = await fetchAndCacheBestTimings(cache, reciterId, surahId, options.signal);
+  const timingUrl = await fetchAndCacheBestTimings(
+    cache,
+    reciterId,
+    surahId,
+    getExpectedVerseCount(surahId),
+    options.signal
+  );
 
   options.onProgress?.(100, finalBlob.size, finalBlob.size);
 

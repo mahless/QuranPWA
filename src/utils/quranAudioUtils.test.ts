@@ -17,6 +17,7 @@ import {
   getReciterById,
   isPastRangeEnd,
   isTimingUrlExactMatch,
+  isTimingsValidForSurah,
   normalizeAudioQuality,
   normalizeRepeatRange,
   parseAyatTimings,
@@ -404,5 +405,42 @@ test('isTimingUrlExactMatch prevents cross-surah and cross-reciter v3 cache coll
   assert.equal(isTimingUrlExactMatch(s8Badr, s8Minshawi), false);
   assert.equal(isTimingUrlExactMatch(v4S8, v4S8), true);
   assert.equal(isTimingUrlExactMatch(v4S78, v4S8), false);
+});
+
+test('isTimingsValidForSurah rejects cross-surah, truncated, and corrupt timing payloads', () => {
+  const makeRange = (count: number, includeBasmalah = true) => [
+    ...(includeBasmalah ? [{ ayah: 0, start_time: 0, end_time: 3000 }] : []),
+    ...Array.from({ length: count }, (_, i) => ({
+      ayah: i + 1,
+      start_time: (i + 1) * 4000,
+      end_time: (i + 1) * 4000 + 3500,
+    })),
+  ];
+
+  // Valid Surah 8 (75 ayahs) and Surah 112 (4 ayahs)
+  assert.equal(isTimingsValidForSurah(makeRange(75), 75), true);
+  assert.equal(isTimingsValidForSurah(makeRange(75, false), 75), true);
+  assert.equal(isTimingsValidForSurah(makeRange(4), 4), true);
+
+  // Allow at most 1 missing/merged ayah for longer surahs
+  assert.equal(isTimingsValidForSurah(makeRange(74), 75), true);
+
+  // Reject cross-surah mismatches (e.g. Surah 78 with 40 ayahs or Surah 2 with 286 ayahs inside Surah 8)
+  assert.equal(isTimingsValidForSurah(makeRange(40), 75), false);
+  assert.equal(isTimingsValidForSurah(makeRange(286), 75), false);
+
+  // Reject empty or corrupted entries
+  assert.equal(isTimingsValidForSurah([], 75), false);
+  assert.equal(
+    isTimingsValidForSurah(
+      [
+        { ayah: 1, start_time: 5000, end_time: 2000 },
+        { ayah: 2, start_time: 6000, end_time: 8000 },
+        { ayah: 3, start_time: 9000, end_time: 11000 },
+      ],
+      3
+    ),
+    false
+  );
 });
 
